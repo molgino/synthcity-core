@@ -723,6 +723,91 @@ async function R(p, id) {
     chk(!(await p.locator('#ptabs').isHidden()), 'zurueck auf Spur 1 fehlen die Reiter');
   }
 
+  // Am schmalen Schirm stehen Wiederholen und KIT im DOC-Fenster.
+  const redoTap = async () => {
+    if (await p.locator('#redoBtn').isVisible()) return p.locator('#redoBtn').tap();
+    await p.locator('#docBtn').tap(); await p.waitForTimeout(150);
+    await p.locator('#docRedo').tap(); await p.locator('#docClose').tap();
+  };
+  const libTap = async () => {
+    if (await p.locator('#libBtn').isVisible()) return p.locator('#libBtn').tap();
+    await p.locator('#docBtn').tap(); await p.waitForTimeout(150);
+    await p.locator('#docLib').tap();
+  };
+  grp('Rueckgaengig / Wiederholen');
+  {
+    if ((await p.locator('#play').textContent()).trim() === 'STOP') await p.locator('#play').click();
+    const bpm = async () => +(await p.locator('#bpm').textContent()).trim();
+    await p.waitForTimeout(1200);
+    const v0 = await bpm();
+    for (let i = 0; i < 5; i++) await p.locator('#bpmUp').tap();
+    await p.waitForTimeout(1200);
+    chk(await bpm() === v0 + 5, 'Tempo nicht erhoeht');
+    await p.locator('#undoBtn').tap(); await p.waitForTimeout(300);
+    chk(await bpm() === v0, 'UNDO nimmt fuenf Tempo-Tipps nicht als einen Schritt zurueck: ' + await bpm());
+    await redoTap(); await p.waitForTimeout(300);
+    chk(await bpm() === v0 + 5, 'REDO stellt das Tempo nicht wieder her');
+    await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
+    chk(await bpm() === v0, 'Strg+Z macht nichts');
+    await p.keyboard.press('Control+Shift+z'); await p.waitForTimeout(300);
+    chk(await bpm() === v0 + 5, 'Strg+Umschalt+Z macht nichts');
+    chk(await p.locator('#redoBtn').isDisabled(), 'REDO bleibt aktiv, obwohl nichts mehr da ist');
+    for (let i = 0; i < 5; i++) await p.locator('#bpmDn').tap();      // Tempo wie vorher fuer die naechsten Tests
+    await p.waitForTimeout(1000);
+  }
+
+  grp('Klaenge und Kits');
+  {
+    const engine = async () => (await (await R(p, 'trk.machine')).locator('.v').textContent()).trim();
+    const setEngine = async name => {
+      await (await R(p, 'trk.machine')).tap(); await p.waitForTimeout(250);
+      await p.locator('#pickList button', {hasText: name}).first().tap(); await p.waitForTimeout(250);
+    };
+    const spur = async k => { await p.locator('.trk').nth(k).locator('.nm').tap(); await p.waitForTimeout(200); };
+    await spur(0);
+    await setEngine('FM');
+    chk(await engine() === 'FM', 'Spur 1 ist nicht FM');
+    await libTap(); await p.waitForTimeout(200);
+    chk(await p.locator('#lib').evaluate(d => d.open), 'KIT oeffnet die Bibliothek nicht');
+    await p.locator('#libName').fill('test fm');
+    await p.locator('#libSave').tap(); await p.waitForTimeout(150);
+    chk(await p.locator('#libList .libRow', {hasText: 'test fm'}).count() === 1, 'gespeicherter Klang fehlt in der Liste');
+    await p.locator('#libClose').tap();
+    await spur(2);
+    await setEngine('POLY');
+    await libTap(); await p.waitForTimeout(200);
+    await p.locator('#libList .libRow', {hasText: 'test fm'}).locator('button').first().tap(); await p.waitForTimeout(300);
+    chk(!(await p.locator('#lib').evaluate(d => d.open)), 'Laden schliesst die Bibliothek nicht');
+    chk(await engine() === 'FM', 'der Klang landet nicht auf Spur 3');
+    // Kit: alle Spuren
+    await libTap(); await p.waitForTimeout(150);
+    await p.locator('#libKit').tap(); await p.waitForTimeout(150);
+    await p.locator('#libName').fill('test kit');
+    await p.locator('#libSave').tap(); await p.waitForTimeout(150);
+    await p.locator('#libClose').tap();
+    await setEngine('DRUM');
+    await spur(0); await setEngine('SAMPLE');
+    await libTap(); await p.waitForTimeout(150);
+    await p.locator('#libList .libRow', {hasText: 'test kit'}).locator('button').first().tap(); await p.waitForTimeout(300);
+    chk(await engine() === 'FM', 'das Kit stellt Spur 1 nicht wieder her');
+    await spur(2);
+    chk(await engine() === 'FM', 'das Kit stellt Spur 3 nicht wieder her');
+    // Laden ist rueckgaengig zu machen
+    await p.waitForTimeout(1000);
+    await p.locator('#undoBtn').tap(); await p.waitForTimeout(300);
+    chk(await engine() === 'DRUM', 'UNDO nimmt das Kit nicht zurueck: ' + await engine());
+    await redoTap(); await p.waitForTimeout(300);
+    // Loeschen braucht zwei Tipps; die Liste ueberlebt ein Neuladen
+    await libTap(); await p.waitForTimeout(150);
+    const del = p.locator('#libList .libRow', {hasText: 'test kit'}).locator('button').last();
+    await del.tap(); await p.waitForTimeout(100);
+    chk(await p.locator('#libList .libRow', {hasText: 'test kit'}).count() === 1, 'ein Tipp loescht schon');
+    await del.tap(); await p.waitForTimeout(100);
+    chk(await p.locator('#libList .libRow', {hasText: 'test kit'}).count() === 0, 'zwei Tipps loeschen nicht');
+    await p.locator('#libClose').tap();
+    await spur(0);
+  }
+
   grp('Das Projekt ueberlebt ein Neuladen (Update der Seite)');
   {
     if ((await p.locator('#play').textContent()).trim() === 'STOP') await p.locator('#play').click();

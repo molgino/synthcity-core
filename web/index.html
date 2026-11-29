@@ -216,6 +216,10 @@ footer {
   text-align: left; min-height: 44px; border-radius: 6px; background: var(--raised);
   display: flex; align-items: center; gap: 10px;
 }
+#libSnd.cur, #libKit.cur { background: var(--amber); color: #15100a; border-color: var(--amber); }
+.libRow { display: flex; gap: 2px; }
+.libRow > button:first-child { flex: 1; text-align: left; }
+.libRow > button.mini { flex: 0 0 auto; min-width: 44px; justify-content: center; }
 .sheet button.cur { background: var(--amber); color: #15100a; border-color: var(--amber); }
 .sheet button .n { font-family: var(--mono); font-size: 12px; }
 .sheet button .v { margin-left: auto; font-family: var(--mono); font-size: 11px; opacity: .7; }
@@ -334,6 +338,10 @@ textarea {
   .ptabs { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; padding: 6px 6px 5px; }
   .ptab { font-size: 9.5px; letter-spacing: 0; min-height: 30px; padding: 0 1px; text-overflow: clip; }
   .brand { display: none; }          /* schmaler Schirm: die Knoepfe sind wichtiger */
+  /* Rueckgaengig bleibt oben; Wiederholen und KIT stehen dann im DOC-Fenster. */
+  #redoBtn, #libBtn { display: none; }
+  .meter { width: 10px; }
+  header .tiny { padding: 0 6px; min-width: 31px; }
   .padgrid { grid-template-columns: repeat(4, 1fr); }
 }
 
@@ -346,7 +354,7 @@ textarea {
      etwas unter den Rand rutscht. */
   :root { --rail: 58px; }
   header { min-height: 40px; padding-block: 3px; }
-  .brand { font-size: 10px; }
+  .brand { display: none; }          /* Querformat: Platz fuer Rueckgaengig, Wiederholen, KIT */
   .work { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .rail { display: grid; grid-template-rows: repeat(9, minmax(0, 1fr)); overflow: hidden; }
   .trk { min-height: 0; padding: 2px 4px 2px 6px; gap: 4px; }
@@ -388,6 +396,9 @@ textarea {
     </div>
     <span class="klang" id="klang" title="Audio engine"><i></i>AUDIO</span>
     <span class="meter" title="Output level"><b id="meterFill"></b></span>
+    <button class="tiny" id="undoBtn" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>&#x21B6;</button>
+    <button class="tiny" id="redoBtn" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled>&#x21B7;</button>
+    <button class="tiny" id="libBtn" title="Sounds and kits">KIT</button>
     <button class="tiny" id="smpBtn">SMP</button>
     <button class="tiny" id="docBtn">DOC</button>
   </header>
@@ -566,6 +577,28 @@ textarea {
   </div>
 </dialog>
 
+<dialog id="lib">
+  <div class="dlg">
+    <div class="lbl" id="libTitle">Sounds</div>
+    <div style="display:flex;gap:8px">
+      <button id="libSnd">SOUNDS</button>
+      <button id="libKit">KITS</button>
+    </div>
+    <p class="hint" id="libHint"></p>
+    <div style="display:flex;gap:8px">
+      <input id="libName" maxlength="24" placeholder="Name" spellcheck="false" style="flex:1;min-width:0">
+      <button id="libSave">SAVE</button>
+    </div>
+    <div class="sheet" id="libList"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="libImport">IMPORT FILE</button>
+      <input type="file" id="libImportIn" accept=".snd,.kit,.txt" multiple hidden>
+      <div class="spacer"></div>
+      <button id="libClose">CLOSE</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="doc">
   <div class="dlg">
     <div class="lbl">Project document</div>
@@ -577,6 +610,11 @@ textarea {
       <button id="docLoad">LOAD</button>
       <button id="docCopy">COPY</button>
       <button id="docNew">NEW (DEMO)</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="docUndo">&#x21B6; UNDO</button>
+      <button id="docRedo">&#x21B7; REDO</button>
+      <button id="docLib">SOUNDS &amp; KITS</button>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button id="docSave">SAVE NOW</button>
@@ -2432,6 +2470,7 @@ el('pickClose').onclick = () => el('pick').close();
 el('docBtn').onclick = () => { el('docText').value = projectText() ?? ''; el('doc').showModal(); };
 el('docClose').onclick = () => el('doc').close();
 function loadDoc(t) {
+  if (!hist.applying) histReset();
   const b = new TextEncoder().encode(t + '\0');
   const p = X.scScratch(b.length);
   if (!p) { saveInfo('Not enough memory to load the project.'); return false; }
@@ -2681,6 +2720,193 @@ el('docCopy').onclick = async () => {
   try { await navigator.clipboard.writeText(el('docText').value); el('docCopy').textContent = 'COPIED'; }
   catch (e) { el('docText').select(); }
   setTimeout(() => el('docCopy').textContent = 'COPY', 1200);
+};
+
+// --- Rueckgaengig / Wiederholen ----------------------------------------------------------------
+// Wie am Geraet: alle 250 ms wird das Dokument verglichen; nach 700 ms Ruhe wird aus allen
+// Aenderungen seither EIN Schritt. Ein Regler-Zug ist also ein Schritt, nicht hundert.
+// Der Pattern-Wechsel ist keine Bearbeitung und bleibt beim Rueckgaengig, wo er ist.
+const hist = {undo: [], redo: [], base: null, cur: null, at: 0, applying: false, next: 0};
+const histNorm = t => t.replace(/^prj\.pat = .*\n?/m, '');
+function histReset() { hist.undo = []; hist.redo = []; hist.base = hist.cur = null; histButtons(); }
+function histButtons() {
+  el('undoBtn').disabled = !hist.undo.length && hist.cur === hist.base;
+  el('redoBtn').disabled = !hist.redo.length;
+}
+function histPoll(force) {
+  if (!X || restoring) return;
+  const now = performance.now();
+  if (!force && now < hist.next) return;
+  const t0 = performance.now();
+  const p = X.scSave();
+  if (!p) return;
+  const t = histNorm(str(p));
+  const dauer = performance.now() - t0;
+  hist.next = now + Math.max(250, dauer * 10);        // grosse Projekte: seltener vergleichen
+  if (hist.base === null) { hist.base = hist.cur = t; histButtons(); return; }
+  if (t !== hist.cur) { hist.cur = t; hist.at = now; }
+  if (hist.cur !== hist.base && (force || now - hist.at >= 700)) {
+    hist.undo.push(hist.base);
+    if (hist.undo.length > 64) hist.undo.shift();
+    hist.redo = [];
+    hist.base = hist.cur;
+  }
+  histButtons();
+}
+function histApply(t) {
+  hist.applying = true;
+  const ok = loadDoc(t + 'prj.pat = ' + X.scPattern() + '\n');
+  hist.applying = false;
+  if (ok) { const p = X.scSave(); hist.base = hist.cur = p ? histNorm(str(p)) : t; }   // so, wie der Kern es schreibt
+  histButtons();
+  return ok;
+}
+function undo() {
+  histPoll(true);
+  if (!hist.undo.length) { saveInfo('Nothing to undo.'); return; }
+  const t = hist.undo.pop();
+  hist.redo.push(hist.base);
+  histApply(t);
+  saveInfo('Undo (' + hist.undo.length + ' more).');
+}
+function redo() {
+  histPoll(true);
+  if (!hist.redo.length) { saveInfo('Nothing to redo.'); return; }
+  const t = hist.redo.pop();
+  hist.undo.push(hist.base);
+  histApply(t);
+  saveInfo('Redo (' + hist.redo.length + ' more).');
+}
+el('undoBtn').onclick = undo;
+el('docUndo').onclick = () => { undo(); el('docText').value = projectText() ?? ''; };
+el('docRedo').onclick = () => { redo(); el('docText').value = projectText() ?? ''; };
+el('docLib').onclick = () => { el('doc').close(); libOpen(); };
+el('redoBtn').onclick = redo;
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  const k = e.key.toLowerCase();
+  if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+  else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
+});
+setInterval(() => histPoll(false), 250);
+
+// --- Klaenge und Kits ----------------------------------------------------------------------------
+// Dieselben Textdateien wie am Geraet (sounds/NAME.snd, kits/NAME.kit): exportieren, auf die
+// Karte legen, fertig - und umgekehrt. Im Browser liegen sie im eigenen Speicher (localStorage).
+const lib = {kind: 'sound'};
+const LIBKEY = 'synthcity.lib.v1';
+function libAll() {
+  try { const o = JSON.parse(localStorage.getItem(LIBKEY) || '{}'); return {sound: o.sound || {}, kit: o.kit || {}}; }
+  catch (e) { return {sound: {}, kit: {}}; }
+}
+function libPut(kind, name, text) {
+  const a = libAll();
+  if (text === null) delete a[kind][name]; else a[kind][name] = text;
+  try { localStorage.setItem(LIBKEY, JSON.stringify(a)); return true; } catch (e) { return false; }
+}
+// Text an BEIDE Kerne: der eine zeigt an, der andere klingt.
+function textCall(fn, pre, text) {
+  const b = new TextEncoder().encode(text + '\0');
+  const p = X.scScratch(b.length);
+  if (!p) return 0;
+  new Uint8Array(X.memory.buffer, p, b.length).set(b);
+  const r = X[fn](...pre, p);
+  if (r && node) node.port.postMessage({fn: 'text', call: fn, pre, doc: new TextEncoder().encode(text)});
+  return r;
+}
+const libNameOk = n => /^[A-Za-z0-9_-][A-Za-z0-9 _-]{0,23}$/.test(n);
+function libHint(t) { el('libHint').textContent = t; }
+function libPaint() {
+  const kit = lib.kind === 'kit';
+  el('libSnd').classList.toggle('cur', !kit);
+  el('libKit').classList.toggle('cur', kit);
+  el('libTitle').textContent = kit ? 'Kits - all 8 tracks of pattern ' + (X.scPattern() + 1)
+                                   : sel < FXT ? 'Sounds - track ' + (sel + 1) : 'Sounds - select an audio track';
+  const list = el('libList');
+  list.innerHTML = '';
+  const names = Object.keys(libAll()[lib.kind]).sort((a, b) => a.localeCompare(b, undefined, {sensitivity: 'base'}));
+  if (!names.length) {
+    const d = document.createElement('div'); d.className = 'hint';
+    d.textContent = kit ? 'No kits saved yet.' : 'No sounds saved yet.';
+    list.appendChild(d);
+  }
+  for (const n of names) {
+    const row = document.createElement('div'); row.className = 'libRow';
+    const load = document.createElement('button');
+    load.innerHTML = '<span class="n"></span>'; load.firstChild.textContent = n;
+    load.onclick = () => libLoad(n);
+    const file = document.createElement('button'); file.className = 'mini'; file.textContent = 'FILE';
+    file.title = 'Save as file for the device';
+    file.onclick = () => speichern(n + (kit ? '.kit' : '.snd'), new Blob([libAll()[lib.kind][n]], {type: 'text/plain'}), libHint);
+    const del = document.createElement('button'); del.className = 'mini'; del.textContent = '\u2715';
+    del.title = 'Delete (tap twice)';
+    del.onclick = () => {
+      if (del.dataset.armed) { libPut(lib.kind, n, null); libPaint(); libHint('Deleted ' + n + '.'); return; }
+      del.dataset.armed = '1'; del.textContent = 'SURE?';
+      setTimeout(() => { delete del.dataset.armed; del.textContent = '\u2715'; }, 3000);
+    };
+    row.append(load, file, del);
+    list.appendChild(row);
+  }
+}
+function libOpen() {
+  libHint(lib.kind === 'kit' ? 'Loading a kit replaces the sounds of all 8 tracks; steps and locks stay.'
+                             : 'Loading a sound replaces the selected track\u2019s sound; steps and locks stay.');
+  el('libName').value = lib.kind === 'kit' ? 'Kit P' + String(X.scPattern() + 1).padStart(2, '0')
+                                          : sel < FXT ? str(X.scMachName(machOf(sel))) : '';
+  libPaint();
+  el('lib').showModal();
+}
+function libSave() {
+  const kit = lib.kind === 'kit';
+  const n = el('libName').value.trim();
+  if (!libNameOk(n)) { libHint('Name: letters, digits, space, - and _ (max. 24).'); return; }
+  if (!kit && sel >= FXT) { libHint('Select an audio track first.'); return; }
+  const text = (kit ? '# synthcity kit 1\n' : '# synthcity sound 1\n') + str(kit ? X.scKitSave() : X.scSoundSave(sel));
+  const existed = n in libAll()[lib.kind];
+  if (!libPut(lib.kind, n, text)) { libHint('Browser storage is full.'); return; }
+  libHint((existed ? 'Replaced ' : 'Saved ') + n + '.');
+  libPaint();
+}
+async function libLoad(n) {
+  const kit = lib.kind === 'kit';
+  if (!kit && sel >= FXT) { libHint('Select an audio track first.'); return; }
+  const text = libAll()[lib.kind][n];
+  const r = kit ? textCall('scKitLoad', [], text) : textCall('scSoundLoad', [sel], text);
+  if (!r) { libHint(n + ' is not a ' + (kit ? 'kit' : 'sound') + '.'); return; }
+  buildRail(); buildPads(); buildParams();
+  let msg = kit ? 'Kit ' + n + ' loaded into pattern ' + (X.scPattern() + 1) + '.' : 'Sound ' + n + ' loaded on track ' + (sel + 1) + '.';
+  if (r === 3) msg += ' No free sample slot - the track keeps its sample.';
+  if (r === 2) {
+    await smpRestoreWanted();
+    let fehlt = 0;
+    for (let i = 0; i < X.scSmpSlots(); i++) if (X.scSmpWanted(i)) fehlt++;
+    if (fehlt) msg += ' Sample not in the browser yet - load it under SMP.';
+  }
+  saveInfo(msg);
+  el('lib').close();
+}
+el('libBtn').onclick = libOpen;
+el('libSnd').onclick = () => { lib.kind = 'sound'; libOpen(); };
+el('libKit').onclick = () => { lib.kind = 'kit'; libOpen(); };
+el('libSave').onclick = libSave;
+el('libName').addEventListener('keydown', e => { if (e.key === 'Enter') libSave(); });
+el('libClose').onclick = () => el('lib').close();
+el('libImport').onclick = () => el('libImportIn').click();
+el('libImportIn').onchange = async () => {
+  let n = 0;
+  for (const f of el('libImportIn').files) {
+    const t = await f.text();
+    const kind = /^kind = kit$/m.test(t) ? 'kit' : /^kind = sound$/m.test(t) ? 'sound' : null;
+    const name = f.name.replace(/\.(snd|kit|txt)$/i, '').slice(0, 24);
+    if (!kind || !libNameOk(name)) continue;
+    if (libPut(kind, name, t)) { n++; lib.kind = kind; }
+  }
+  el('libImportIn').value = '';
+  libPaint();
+  libHint(n ? n + ' file(s) imported.' : 'No sound or kit files found.');
 };
 
 const WORKLET_URL = 'worklet.js';
