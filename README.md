@@ -589,12 +589,21 @@ Gerät und umgekehrt.
 | B + SELECT | Direkt zu einem Parameterbereich springen, etwa LFO 2, Insert 2 oder Master EQ. Auch im SELECT-Menü unter Parameter sections. |
 | SELECT + X | Bei Condition, DEST oder NT2–NT4 die Werteliste öffnen. Links/rechts wechselt die Gruppe, hoch/runter den Wert, L1/R1 die Seite. X wechselt zwischen Grundwert und Step-Lock. A übernimmt, B schließt die Auswahl. Auch unter SELECT → Choose value. |
 | START | Play/Stop (in SONG: Song) · B + START: FILL, solange gehalten |
+| SELECT + L1 / R1 | Rückgängig / Wiederholen (auch im SELECT-Menü unter Undo / Redo). Erfasst Steps, Locks, Patterns, Song und Projektwerte, egal ob am Gerät, per MIDI oder über die Webseite geändert. Bis zu 64 Schritte; Laden, Neu und Demo beginnen einen neuen Verlauf. |
 | SELECT | Menü: Pattern-Auswahl, Parameterbereiche, kopieren/einfügen (Pattern, Spur, Step), Sample laden, Spurlänge, Scene A/B bearbeiten |
 | SELECT → Sounds & kits | Klänge (eine Spur) und Kits (alle 8 Spuren des Patterns) sichern und laden. Links/rechts wechselt zwischen SOUNDS und KITS, A auf der ersten Zeile sichert unter neuem Namen, A auf einem Eintrag lädt. |
 | Track length | X/Y ändern die Länge der gewählten Spur um 1, Rechts/Links um 16 Steps. Bereich 1–128. |
 | rechter Stick ◀▶ | Scene-Crossfader A ↔ B |
 
 **Ansichten** (L2/R2): TRACK, SONG, PROJ, SYSTEM.
+
+**Rückgängig/Wiederholen:** Das Gerät vergleicht das Projekt alle 250 ms über eine Prüfsumme
+(Pattern für Pattern unter kurzer Sperre, der Audio-Faden wartet nie lange). Nach 700 ms Ruhe
+wird aus allen Änderungen seither **ein** Schritt; wer eine halbe Sekunde am Regler dreht,
+macht also einen Schritt, nicht hundert (nach spätestens 4 s Dauerdrehen beginnt ein neuer).
+Ein Schritt hält nur die geänderten Patterns (je ~90 KB) plus Projektwerte und Song; der
+Verlauf ist auf 64 Schritte und 256 Pattern-Kopien (~23 MB) gedeckelt. Mutes, Fill und die
+Scene-Stellung sind Performance und kommen nicht in den Verlauf, Samples ebenso nicht.
 
 Die Kopfzeile zeigt den Akkustand mit Ladeblitz, sobald der Akku erkannt wird. Die Prozentanzeige
 nutzt die geglättete Akkuspannung aus dem ursprünglichen Synth City. Der Ladeblitz berücksichtigt
@@ -790,8 +799,13 @@ und **Ensemble** (zwei versetzte Abgriffe pro Seite). Rate, Depth, Width, Mix un
 sind einstellbar. Bei Width = 0 bleibt ein Mono-Signal in der Mitte.
 
 Die Inserts bearbeiten die Summe der Stimmen einer Spur. Eine externe Sidechain greift
-vor den Inserts ihrer Quellspur ab. Die Sends bleiben vor den Inserts, damit bestehende
-Send-Locks pro Stimme erhalten bleiben. Der Einzelspur-Recorder nimmt hinter den Inserts
+vor den Inserts ihrer Quellspur ab. **Die Sends liegen hinter den Inserts:** Delay und Reverb
+bekommen das bearbeitete Signal, ein Crush wird also mitverhallt, ein Kompressor duckt auch den
+Hall-Anteil. Send-Locks pro Step gelten weiter: Jede Stimme meldet ihre Hüllkurve und ihre
+Send-Anteile, und das Signal hinter den Inserts geht mit dem danach gewichteten Anteil in die
+Sends. Bei einer Stimme ist das genau ihr S.A/S.B, überlappen Stimmen mit verschiedenen Locks,
+mischt sich der Anteil nach ihrer Lautstärke. Spuren ohne aktiven Insert klingen bitgleich wie
+bisher. Der Einzelspur-Recorder nimmt hinter den Inserts
 und ohne Send-Effekte auf. Einstellungen sind pro Pattern und Spur gespeichert. Beide
 Inserts sind beim Laden alter Projekte aus.
 
