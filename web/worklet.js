@@ -28,6 +28,7 @@ class SynthCityNode extends AudioWorkletProcessor {
   }
   apply(m) {
     if (m.fn === 'scLoad') { this.load(m.doc); return; }
+    if (m.fn === 'text')   { this.text(m); return; }
     if (m.fn === 'smp')    { this.sample(m); return; }
     if (m.fn === 'rec')    { this.record(m); return; }
     if (m.fn === 'liveRec') {
@@ -69,6 +70,15 @@ class SynthCityNode extends AudioWorkletProcessor {
     const n = this.x.scRecStart(m.slot, m.seconds, np, m.ch || 2);
     this.recSlot = n > 0 ? m.slot : -1;
     this.port.postMessage({type: 'recStart', slot: m.slot, frames: n});
+  }
+
+  // Ein Text-Befehl (Klang/Kit laden): der Text liegt im wiederverwendeten Block.
+  text(m) {
+    const p = this.x.scScratch(m.doc.length + 1);
+    if (!p) return;
+    const b = new Uint8Array(this.x.memory.buffer, p, m.doc.length + 1);
+    b.set(m.doc); b[m.doc.length] = 0;
+    if (this.x[m.call]) this.x[m.call](...(m.pre || []), p);
   }
 
   load(bytes) {

@@ -146,6 +146,22 @@ Jeder Speicher-Zugriff hat eine Frist, damit ein hängender Browser-Speicher das
 blockiert. `tests/konto.js` spielt zwei Geräte gegen ein nachgebautes Konto durch. **NEU (DEMO)** im DOK-Fenster (zwei Tipps) fängt von vorn an. Ein Browser-Test ändert das
 Tempo, lädt neu und vergleicht das ganze Dokument.
 
+## Web-App: Rückgängig, Sounds und Kits
+
+**Rückgängig/Wiederholen:** ↶ und ↷ in der Kopfzeile, am Rechner auch **Strg+Z** und
+**Strg+Umschalt+Z** (oder Strg+Y). Wie am Gerät wird das Dokument alle 250 ms verglichen und
+nach 700 ms Ruhe wird aus allen Änderungen ein Schritt (bis zu 64). Ein Pattern-Wechsel ist
+keine Bearbeitung; Laden, Öffnen und NEU beginnen einen neuen Verlauf. Am schmalen Handy steht
+↶ oben, ↷ im DOC-Fenster.
+
+**Sounds und Kits:** **KIT** in der Kopfzeile (am schmalen Handy im DOC-Fenster unter
+SOUNDS & KITS) öffnet die Bibliothek: Sound der gewählten Spur oder Kit aller acht Spuren unter
+einem Namen sichern, laden, löschen (zwei Tipps). Die Einträge liegen im Browser-Speicher.
+**FILE** speichert einen Eintrag als `.snd`/`.kit` - genau die Datei, die das Gerät unter
+`sounds/` bzw. `kits/` erwartet; **IMPORT FILE** liest Dateien vom Gerät ein. Laden wirkt auf
+beide Kerne (Anzeige und Klang) und ist mit ↶ rückgängig zu machen. Fehlt ein Sample im
+Browser, sagt die Seite es; es kommt unter SMP dazu.
+
 ## Notenlänge bis INF
 
 `trk.len` reichte bis 10,6 Steps. Jetzt: 1–96 fein in Zwölfteln eines Steps (bis 8 Steps, wie
