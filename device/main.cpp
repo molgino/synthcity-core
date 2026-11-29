@@ -513,6 +513,80 @@ static void flushOffs(int64_t until) {   // faellige Note-Offs senden (alle, wen
 static double gClkPhase = 0;              // MIDI-Clock-Ausgang: Samples bis zum naechsten Tick
 static bool   gWasRunning = false;
 static double gInLast = 0, gInSum = 0; static int gInN = 0;   // MIDI-Clock-Eingang: Abstand der Ticks
+// --- MIDI CC: Regler von aussen ---------------------------------------------------------------
+// Grundbelegung: Kanal 1-8 steuert Spur 1-8, Kanal 16 Master, Effekte und den Scene-Crossfader.
+// Gelernte Zuordnungen (Kanal + CC -> Spur + Parameter) gehen vor; sie gelten fuer jedes Projekt
+// und liegen in midi-cc.txt. 0..127 wird auf den Bereich des Parameters verteilt.
+struct CcMap { int8_t track; int16_t param; };                // param < 0: nichts gelernt
+static CcMap gCcLearn[16][128];
+static int gCcLearned = 0;
+static volatile int gCcLearnWant = 0;                          // 1: der naechste CC wird gelernt
+static volatile int gCcSeen = -1;                              // (Kanal << 8) | CC, vom Audio-Faden
+static volatile int gMidiEdits = 0;                            // CC hat etwas geaendert -> Autosave
+static int gCcLearnTrack = -1, gCcLearnParam = -1; static uint32_t gCcLearnAt = 0;
+static const struct { uint8_t cc; const char* id; } CC_TRACK[] = {
+    {1, "trk.lfo1.depth"}, {7, "trk.vol"}, {10, "trk.pan"}, {16, "trk.src.a"}, {17, "trk.src.b"}, {18, "trk.src.c"},
+    {19, "trk.src.d"}, {71, "trk.flt.reso"}, {72, "trk.amp.rel"}, {73, "trk.amp.atk"}, {74, "trk.flt.freq"},
+    {75, "trk.amp.dec"}, {82, "trk.send.a"}, {83, "trk.send.b"}, {91, "trk.send.b"}};
+static const struct { uint8_t cc; const char* id; } CC_GLOBAL[] = {
+    {7, "master.vol"}, {12, "fx.a.fb"}, {13, "fx.b.dec"}, {82, "fx.a.vol"}, {83, "fx.b.vol"}};
+static int16_t gCcTrack[128], gCcGlobal[128];                  // CC -> Parameter (-1 = keiner)
+static void ccPath(char* out, size_t n) { pathOf(out, n, "midi-cc.txt"); }
+static void ccSave() {
+    char p[700]; ccPath(p, sizeof p);
+    FILE* f = fopen(p, "w");
+    if (!f) return;
+    fputs("# MIDI CC: Kanal(1-16) CC Spur(1-8, 0 = global) Parameter\n", f);
+    for (int ch = 0; ch < 16; ch++)
+        for (int c = 0; c < 128; c++)
+            if (gCcLearn[ch][c].param >= 0)
+                fprintf(f, "%d %d %d %s\n", ch + 1, c, gCcLearn[ch][c].track + 1, PARAMS[gCcLearn[ch][c].param].id);
+    fclose(f);
+}
+static void ccInit() {
+    for (int c = 0; c < 128; c++) gCcTrack[c] = gCcGlobal[c] = -1;
+    for (const auto& e : CC_TRACK) gCcTrack[e.cc] = (int16_t)paramFind(e.id);
+    for (const auto& e : CC_GLOBAL) gCcGlobal[e.cc] = (int16_t)paramFind(e.id);
+    for (auto& row : gCcLearn) for (auto& m : row) { m.track = -1; m.param = -1; }
+    gCcLearned = 0;
+    char p[700]; ccPath(p, sizeof p);
+    FILE* f = fopen(p, "r");
+    if (!f) return;
+    char line[160], id[96];
+    int ch, c, t;
+    while (fgets(line, sizeof line, f)) {
+        if (sscanf(line, "%d %d %d %95s", &ch, &c, &t, id) != 4 || ch < 1 || ch > 16 || c < 0 || c > 127 || t < 0 || t > NTRACKS) continue;
+        int pi = paramFind(id);
+        if (pi < 0 || (PARAMS[pi].scope == PS_TRACK) != (t > 0)) continue;
+        if (gCcLearn[ch - 1][c].param < 0) gCcLearned++;
+        gCcLearn[ch - 1][c] = {(int8_t)(t - 1), (int16_t)pi};
+    }
+    fclose(f);
+}
+static void ccApply(int track, int pi, int v) {
+    const ParamDef& d = PARAMS[pi];
+    const int val = d.lo + (int)lroundf((float)(d.hi - d.lo) * v / 127.0f);
+    static const int machine = paramFind("trk.machine");
+    if (pi == machine) { if (scGet(track, paramSlot(pi)) != val) scSetMachine(track, val); }
+    else scSet(track, paramSlot(pi), val);
+    gMidiEdits++;
+}
+static void midiCc(int ch, int c, int v) {                    // im Audio-Faden
+    if (gCcLearnWant) { gCcSeen = (ch << 8) | c; gCcLearnWant = 0; return; }
+    const CcMap& L = gCcLearn[ch][c];
+    if (L.param >= 0) { ccApply(L.track, L.param, v); return; }
+    if (ch < NTRACKS) { if (gCcTrack[c] >= 0) ccApply(ch, gCcTrack[c], v); return; }
+    if (ch == 15) {
+        if (c == 1) { gEng.morph = v / 127.0f; return; }     // Crossfader: Performance, keine Bearbeitung
+        if (gCcGlobal[c] >= 0) ccApply(-1, gCcGlobal[c], v);
+    }
+}
+static void ccClear() {
+    for (auto& row : gCcLearn) for (auto& m : row) { m.track = -1; m.param = -1; }
+    gCcLearned = 0;
+    NoLock nl; ccSave();
+}
+
 static void midiInHandle(const MidiMsg& m) {
     uint8_t st = m.st, ty = st & 0xF0, ch = st & 0x0F;
     gMidiInSeen++;
@@ -538,6 +612,7 @@ static void midiInHandle(const MidiMsg& m) {
     }
     if (!gCfg.midiIn) return;
     if (ty == 0x90 && m.d2 > 0 && ch < NTRACKS) { gFromMidi = true; scPlayNote(ch, m.d1, m.d2); gFromMidi = false; }
+    else if (ty == 0xB0) midiCc(ch, m.d1 & 127, m.d2 & 127);
     else if (ty == 0xC0) { int p = m.d1 % NPATTERNS; if (gEng.seq.running) gEng.queuePattern(p); else scSetPattern(p); }
 }
 static void midiBlock(int frames) {
@@ -783,6 +858,28 @@ static void toast(const char* fmt, ...) {
     U.toastUntil = U.now + 1800;
 }
 static void touched() { U.dirty = true; U.editAt = U.now; }
+
+// Im Hauptfaden: Lernen anstossen und abschliessen
+static void ccLearnStart(int track, int pi) {
+    gCcLearnTrack = PARAMS[pi].scope == PS_TRACK ? track : -1;
+    gCcLearnParam = pi;
+    gCcSeen = -1;
+    gCcLearnAt = U.now;
+    gCcLearnWant = 1;
+}
+static void ccLearnPoll() {
+    if (gCcLearnWant && U.now - gCcLearnAt > 10000) { gCcLearnWant = 0; toast("MIDI learn cancelled"); }
+    const int seen = gCcSeen;
+    if (seen < 0 || gCcLearnParam < 0) return;
+    gCcSeen = -1;
+    const int ch = seen >> 8, c = seen & 127;
+    if (gCcLearn[ch][c].param < 0) gCcLearned++;
+    gCcLearn[ch][c] = {(int8_t)gCcLearnTrack, (int16_t)gCcLearnParam};
+    { NoLock nl; ccSave(); }
+    if (gCcLearnTrack >= 0) toast("CC %d ch %d -> track %d %s", c, ch + 1, gCcLearnTrack + 1, PARAMS[gCcLearnParam].name);
+    else toast("CC %d ch %d -> %s", c, ch + 1, PARAMS[gCcLearnParam].name);
+    gCcLearnParam = -1;
+}
 
 // --- Rueckgaengig / Wiederholen ------------------------------------------------------------
 // Ein Waechter vergleicht das Projekt alle 250 ms ueber eine Pruefsumme (Pattern fuer Pattern
@@ -1470,11 +1567,11 @@ static void togglePlayback() {
 
 // --- Menue (SELECT) -------------------------------------------------------------------------
 enum { MI_PATTERN, MI_SECTIONS, MI_VALUE, MI_MASTER_EQ, MI_SAVE, MI_COPYPAT, MI_PASTEPAT, MI_CLEARPAT, MI_COPYTRK, MI_PASTETRIG, MI_PASTEALL, MI_CLEARTRIG,
-       MI_COPYSTEP, MI_PASTESTEP, MI_LOADSMP, MI_LENGTH, MI_SCENE_A, MI_SCENE_B, MI_SCENE_CLR, MI_HELP, MI_SLICE, MI_RECORD, MI_UNDO, MI_REDO, MI_LIBRARY, MI_N };
+       MI_COPYSTEP, MI_PASTESTEP, MI_LOADSMP, MI_LENGTH, MI_SCENE_A, MI_SCENE_B, MI_SCENE_CLR, MI_HELP, MI_SLICE, MI_RECORD, MI_UNDO, MI_REDO, MI_LIBRARY, MI_MIDILEARN, MI_N };
 static const char* MENU[MI_N] = {"Select pattern...", "Parameter sections...", "Choose value...", "Visual Master EQ...", "Save project", "Copy pattern", "Paste pattern", "Clear pattern",
     "Copy track", "Paste trigs", "Paste track (with sound)", "Clear trigs", "Copy step", "Paste step",
     "Load sample into slot...", "Track length...",
-    "Edit scene A (on/off)", "Edit scene B (on/off)", "Clear the scene being edited", "Help", "Sample editor...", "Recorder...", "Undo  (SELECT+L1)", "Redo  (SELECT+R1)", "Sounds & kits..."};
+    "Edit scene A (on/off)", "Edit scene B (on/off)", "Clear the scene being edited", "Help", "Sample editor...", "Recorder...", "Undo  (SELECT+L1)", "Redo  (SELECT+R1)", "Sounds & kits...", "MIDI learn (this control)"};
 static void openSamples();
 static void openSampleEditor();
 static int smpTargetSlot();
@@ -1522,6 +1619,14 @@ static void menuDo(int i) {
     case MI_UNDO: undoLast(); return;
     case MI_REDO: redoLast(); return;
     case MI_LIBRARY: U.modal = M_LIBRARY; U.libSel = 0; return;
+    case MI_MIDILEARN: {
+        const int param = curParam();
+        if (param < 0) { toast("Select a control first"); return; }
+        if (!gCfg.midiIn) { toast("Turn on SYSTEM > MIDI IN first"); return; }
+        ccLearnStart(U.sel, param);
+        toast("Move a controller for %s ...", PARAMS[param].name);
+        return;
+    }
     }
     touched();
 }
@@ -1911,9 +2016,9 @@ static void deviceAddr(char* out, int n) {
 
 // --- SYSTEM-Ansicht ------------------------------------------------------------------------------
 enum { SY_OUT, SY_VOL, SY_TONE, SY_BUF, SY_CORES, SY_STATS, SY_BAT, SY_USB, SY_ADDR, SY_USBAUD, SY_USBVOL, SY_PCIN, SY_MIDIIN, SY_CLKIN, SY_CLKOUT,
-       SY_NOTESOUT, SY_MIDIDEV, SY_DISP, SY_LEARN, SY_QUIT, SY_N };
+       SY_NOTESOUT, SY_MIDICC, SY_MIDIDEV, SY_DISP, SY_LEARN, SY_QUIT, SY_N };
 static const char* SYNAME[SY_N] = {"AUDIO OUT", "VOLUME", "TEST TONE", "AUDIO BUFFER", "AUDIO CORES", "AUDIO STATS", "BATTERY", "USB MODE", "WEB ADDRESS", "USB AUDIO", "USB VOLUME",
-    "PC AUDIO IN", "MIDI IN", "CLOCK IN", "CLOCK OUT", "NOTES OUT", "MIDI DEVICES", "DISPLAY SHIFT", "LEARN BUTTONS", "QUIT"};
+    "PC AUDIO IN", "MIDI IN", "CLOCK IN", "CLOCK OUT", "NOTES OUT", "MIDI CC LEARN", "MIDI DEVICES", "DISPLAY SHIFT", "LEARN BUTTONS", "QUIT"};
 static bool syDivider(int r) { return r == SY_USB || r == SY_MIDIIN || r == SY_DISP; }
 static int gOutWant = -2;                   // AUDIO OUT: -2 = nichts gewaehlt, -1 = Standard, sonst Index in gDevs
 static int gUsbWant = -1;                   // in der Liste gewaehlt, noch nicht angewendet
@@ -1948,6 +2053,10 @@ static void syEdit(int dir, bool coarse) {
 }
 static void syAction() {
     switch (U.sysRow) {
+    case SY_MIDICC:
+        if (!gCcLearned) { toast("Select a control, then SELECT > MIDI learn"); break; }
+        ccClear(); toast("MIDI learn cleared - default CC map only");
+        break;
     case SY_USB:
         if (!haveUsbScript()) { toast("USB modes need Groovebox-OS"); break; }
         if (gUsbWant >= 0) gCfg.usbMode = gUsbWant;
@@ -2539,6 +2648,8 @@ static void handleModal() {
     }
 }
 static void handleInput() {
+    ccLearnPoll();
+    { static int seen = 0; const int e = gMidiEdits; if (e != seen) { seen = e; touched(); } }
     if (U.stepLockPattern >= 0 && U.stepLockPattern != scPattern()) exitStepLock();
     if (gExp.on) { if (IN.pressed(BT_B)) exportFinish(true); return; }
     buildRows();
@@ -3025,10 +3136,12 @@ static void drawSystem() {
         }
         case SY_USBVOL: snprintf(b, sizeof b, "%d %%", gCfg.usbVol); break;
         case SY_PCIN: snprintf(b, sizeof b, "%s", gCfg.pcIn ? "ON - PC playback is mixed in" : "OFF"); break;
-        case SY_MIDIIN: snprintf(b, sizeof b, "%s", gCfg.midiIn ? "ON - ch 1-8 play tracks, PC = pattern" : "OFF"); break;
+        case SY_MIDIIN: snprintf(b, sizeof b, "%s", gCfg.midiIn ? "ON - ch 1-8 notes+CC, ch 16 FX, PC" : "OFF"); break;
         case SY_CLKIN: snprintf(b, sizeof b, gCfg.clockIn ? (gEng.extBpm > 0 ? "FOLLOW - %.1f BPM" : "FOLLOW - no clock") : "OFF", gEng.extBpm); break;
         case SY_CLKOUT: snprintf(b, sizeof b, "%s", gCfg.clockOut ? "ON - clock + start/stop" : "OFF"); break;
         case SY_NOTESOUT: snprintf(b, sizeof b, "%s", gCfg.notesOut ? "ON - track n = channel n" : "OFF"); break;
+        case SY_MIDICC: if (gCcLearned) snprintf(b, sizeof b, "%d learned - A clears", gCcLearned);
+                        else snprintf(b, sizeof b, "none - menu > MIDI learn"); break;
         case SY_MIDIDEV: {
             char d[256] = ""; int n = midiPortInfo(d, sizeof d);
             for (char* q = d; *q; q++) if (*q == '\n') *q = ',';
@@ -3781,6 +3894,7 @@ static void testBattery() {
 }
 static int selfTest(const char* shotDir) {
     char p[800];
+    ccInit();
     auto shot = [&](const char* n) { if (!shotDir) return; snprintf(p, sizeof p, "%s/%s.bmp", shotDir, n); saveBmp(p); };
     scLoad("");
     testBattery();
@@ -4465,6 +4579,52 @@ static int selfTest(const char* shotDir) {
         CHECK(after > 0, "Note auf Kanal 3 spielt Spur 3");
         (void)before;
     }
+    // MIDI CC: Grundbelegung, Kanal 16, Lernen, Speichern, Loeschen
+    {
+        const int freq = pIndex("trk.flt.freq"), reso = pIndex("trk.flt.reso"), mvol = pIndex("master.vol");
+        const ParamDef& F = PARAMS[freq];
+        { MidiMsg m = {0xB1, 74, 0, 0, 0}; midiInHandle(m); }
+        CHECK(scGet(1, slotOf(freq)) == F.lo, "CC 74 = 0 on ch 2: track 2 cutoff at minimum");
+        { MidiMsg m = {0xB1, 74, 127, 0, 0}; midiInHandle(m); }
+        CHECK(scGet(1, slotOf(freq)) == F.hi, "CC 74 = 127 on ch 2: track 2 cutoff at maximum");
+        { MidiMsg m = {0xB0, 7, 0, 0, 0}; midiInHandle(m); }
+        CHECK(scGet(0, slotOf(pIndex("trk.vol"))) == PARAMS[pIndex("trk.vol")].lo, "CC 7 on ch 1: track 1 volume");
+        { MidiMsg m = {0xBF, 1, 64, 0, 0}; midiInHandle(m); }
+        CHECK(fabsf(scGetMorph() - 64 / 127.0f) < 1e-4f, "CC 1 on ch 16: scene crossfader");
+        { MidiMsg m = {0xBF, 7, 127, 0, 0}; midiInHandle(m); }
+        CHECK(scGet(-1, slotOf(mvol)) == PARAMS[mvol].hi, "CC 7 on ch 16: master volume");
+        const int edits = gMidiEdits; U.dirty = false;
+        idle();
+        CHECK(U.dirty && gMidiEdits == edits, "CC edits mark the project for autosave");
+        // Lernen: RESO von Spur 3 auf CC 21, Kanal 10
+        U.view = V_TRACK; U.sel = 2; U.tab = TAB_FLTR; buildRows();
+        for (int i = 0; i < gNRows; i++) if (gRows[i] == reso) rowSelRef() = i;
+        CHECK(curParam() == reso, "Cursor on RESO");
+        tap(BT_SELECT); U.menuSel = MI_MIDILEARN; tap(BT_A);
+        CHECK(gCcLearnWant == 1, "Menu > MIDI learn waits for a controller");
+        { MidiMsg m = {0xB9, 21, 100, 0, 0}; midiInHandle(m); }
+        idle();
+        CHECK(gCcLearn[9][21].param == reso && gCcLearn[9][21].track == 2 && gCcLearned == 1, "CC 21 ch 10 learned for track 3 RESO");
+        { MidiMsg m = {0xB9, 21, 127, 0, 0}; midiInHandle(m); }
+        CHECK(scGet(2, slotOf(reso)) == PARAMS[reso].hi, "Learned CC moves track 3 RESO");
+        // Gelernt geht vor der Grundbelegung (CC 74 auf Kanal 1 -> RESO Spur 3)
+        ccLearnStart(2, reso); { MidiMsg m = {0xB0, 74, 0, 0, 0}; midiInHandle(m); } idle();
+        const int f0 = scGet(0, slotOf(freq));
+        { MidiMsg m = {0xB0, 74, 0, 0, 0}; midiInHandle(m); }
+        CHECK(scGet(2, slotOf(reso)) == PARAMS[reso].lo && scGet(0, slotOf(freq)) == f0, "Learned map overrides the default map");
+        // Datei: neu laden ergibt dieselben Zuordnungen
+        ccInit();
+        CHECK(gCcLearned == 2 && gCcLearn[9][21].param == reso && gCcLearn[0][74].track == 2, "Learned CCs survive a restart");
+        // SYSTEM > MIDI CC LEARN: A loescht
+        U.view = V_SYSTEM; U.sysRow = SY_MIDICC; syAction();
+        CHECK(gCcLearned == 0 && gCcLearn[9][21].param < 0, "SYSTEM row clears learned CCs");
+        ccInit();
+        CHECK(gCcLearned == 0, "Cleared map stays cleared");
+        // Lernen verfaellt nach 10 s
+        ccLearnStart(0, freq); U.now += 11000; idle();
+        CHECK(!gCcLearnWant, "MIDI learn times out");
+        U.view = V_TRACK; U.sel = 0;
+    }
     // Noten hinaus: ein Trig erzeugt Note-On und spaeter Note-Off
     gCfg.notesOut = 1; gNOffs = 0;
     noteOutCb(nullptr, 1, 64, 100, gEng.seq.pos, 4800);
@@ -4542,6 +4702,7 @@ int main(int argc, char** argv) {
     P_SAMPLE_BPM = pIndex("trk.sample.bpm"); P_NOTE = pIndex("trk.note"); P_QUANT = pIndex("trk.quant");
     mkdirs();
     settingsLoad();
+    ccInit();                       // MIDI-CC-Tabelle und gelernte Zuordnungen, vor dem Audio-Faden
     printf("SYNTH CITY CORE - Dateien: %s\n", gBase);
 
     if (test) {

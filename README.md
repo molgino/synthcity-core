@@ -825,6 +825,31 @@ bisher. Der Einzelspur-Recorder nimmt hinter den Inserts
 und ohne Send-Effekte auf. Einstellungen sind pro Pattern und Spur gespeichert. Beide
 Inserts sind beim Laden alter Projekte aus.
 
+## MIDI CC
+
+Mit **SYSTEM → MIDI IN** an steuern Regler eines Controllers die Parameter. 0–127 wird auf den
+Bereich des Parameters verteilt; jede Änderung landet im Autosave und im Rückgängig-Verlauf.
+
+**Grundbelegung, Kanal 1–8 = Spur 1–8:**
+
+| CC | Parameter | CC | Parameter |
+|---|---|---|---|
+| 1 | LFO 1 DEPTH | 71 | Filter RESO |
+| 7 | Spur VOL | 72 | Hüllkurve RELEASE |
+| 10 | PAN | 73 | Hüllkurve ATTACK |
+| 16–19 | Quelle A–D (je nach Machine) | 74 | Filter CUTOFF |
+| 82 | Send A (Delay) | 75 | Hüllkurve DECAY |
+| 83, 91 | Send B (Reverb) | | |
+
+**Kanal 16:** CC 1 = Scene-Crossfader A↔B, CC 7 = Master-Lautstärke, CC 12 = Delay-Feedback,
+CC 13 = Reverb-Decay, CC 82/83 = Delay-/Reverb-Pegel.
+
+**MIDI Learn:** Regler auf dem Bildschirm wählen, **SELECT → MIDI learn (this control)**, dann
+am Controller drehen. Kanal + CC zeigen danach immer auf diesen Parameter dieser Spur (bzw. den
+Projektwert auf der FX-Spur) und gehen vor der Grundbelegung. Nach 10 s ohne Regler bricht das
+Lernen ab. Die Zuordnungen gelten für alle Projekte und liegen in `midi-cc.txt`
+(`Kanal CC Spur Parameter-ID`, von Hand lesbar). **SYSTEM → MIDI CC LEARN**, A, löscht alle.
+
 ## Klänge und Kits
 
 **SELECT → Sounds & kits** öffnet die Bibliothek. Ein **Sound** ist der Klang einer Spur: alle
