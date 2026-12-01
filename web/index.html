@@ -572,6 +572,7 @@ textarea {
     <input type="file" id="smpFile" multiple
            accept=".wav,.wave,.aif,.aiff,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.caf,audio/wav,audio/x-wav,audio/wave,audio/aiff,audio/mpeg,audio/mp4,audio/ogg,audio/flac,audio/*">
     <div class="sheet" id="smpList"></div>
+    <button id="smpLibBtn">SAMPLE LIBRARY (FOLDERS)&hellip;</button>
     <div class="lbl" style="margin-top:4px">Record into the pool</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap" id="recSrc">
       <button data-src="master" class="on">MASTER</button>
@@ -608,6 +609,28 @@ textarea {
       <button id="eqChain">CHAIN</button>
       <div class="spacer"></div>
       <button id="eqClose">DONE</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="smpLib">
+  <div class="dlg">
+    <div class="lbl" style="display:flex;justify-content:space-between"><span>Sample library</span><span id="slCount"></span></div>
+    <p class="hint">Samples kept in this browser, in folders. Tap a file to load it into slot <b id="slSlot">1</b>;
+      LOAD FOLDER fills slots from there on. IMPORT FOLDER keeps the folder structure.</p>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      <button class="tiny" id="slUp">&#8592; UP</button>
+      <span class="val" id="slPath" style="font-size:12px"></span>
+    </div>
+    <input id="slFind" placeholder="Search all folders" spellcheck="false">
+    <div class="sheet" id="slList"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <label class="filebtn" for="slDirIn" style="padding:0 12px">IMPORT FOLDER</label>
+      <input type="file" id="slDirIn" webkitdirectory directory multiple style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+      <button id="slLoadDir">LOAD FOLDER INTO SLOTS</button>
+      <span class="hint" id="slInfo" style="align-self:center"></span>
+      <div class="spacer"></div>
+      <button id="slClose">DONE</button>
     </div>
   </div>
 </dialog>
@@ -1782,16 +1805,9 @@ function idb() {
     } catch (e) { no(e); }
   }), 2000);
 }
-async function smpStore(name, data, rate, ch) {
+async function smpStore(name, data, rate, ch, dir) {
   cloudSmpPut(name, data, rate, ch);
-  try {
-    const db = await idb();
-    await new Promise((ok, no) => {
-      const t = db.transaction('s', 'readwrite');
-      t.objectStore('s').put({name, data, rate, ch});
-      t.oncomplete = ok; t.onerror = () => no(t.error);
-    });
-  } catch (e) { /* ohne Speicher geht es auch, nur nicht ueber die Sitzung hinaus */ }
+  await smpStoreLocal(name, data, rate, ch, dir);
 }
 async function smpFetch(name) {
   const lokal = await smpFetchLocal(name);
@@ -1800,10 +1816,40 @@ async function smpFetch(name) {
   if (k) smpStoreLocal(k.name, k.data, k.rate, k.ch);
   return k;
 }
-async function smpStoreLocal(name, data, rate, ch) {
+async function smpStoreLocal(name, data, rate, ch, dir) {
+  if (dir === undefined) dir = (smpIdx()[name] || {}).dir || '';
   try {
     const db = await idb();
-    db.transaction('s', 'readwrite').objectStore('s').put({name, data, rate, ch});
+    await new Promise((ok, no) => {
+      const t = db.transaction('s', 'readwrite');
+      t.objectStore('s').put({name, data, rate, ch, dir});
+      t.oncomplete = ok; t.onerror = () => no(t.error);
+    });
+    smpIdxPut(name, {dir, sec: data.length / (ch || 1) / rate, ch: ch || 1});
+  } catch (e) { /* ohne Speicher geht es auch, nur nicht ueber die Sitzung hinaus */ }
+}
+// Verzeichnis der Bibliothek (Name -> Ordner, Laenge) - damit die Liste nicht alle Klaenge laden muss
+const SMPIDX = 'synthcity.smpidx.v1';
+let smpIdxCache = null;
+function smpIdx() {
+  if (smpIdxCache) return smpIdxCache;
+  try { smpIdxCache = JSON.parse(localStorage.getItem(SMPIDX) || 'null'); } catch (e) { smpIdxCache = null; }
+  return smpIdxCache || {};
+}
+function smpIdxPut(name, rec) {
+  const i = smpIdx(); if (rec) i[name] = rec; else delete i[name];
+  smpIdxCache = i;
+  try { localStorage.setItem(SMPIDX, JSON.stringify(i)); } catch (e) {}
+}
+// Einmal aus dem Speicher aufbauen (aeltere Seiten kannten kein Verzeichnis)
+async function smpIdxRebuild() {
+  try {
+    const db = await idb();
+    const all = await new Promise((ok, no) => { const r = db.transaction('s').objectStore('s').getAll(); r.onsuccess = () => ok(r.result || []); r.onerror = () => no(r.error); });
+    const i = {};
+    for (const r of all) i[r.name] = {dir: r.dir || '', sec: r.data.length / (r.ch || 1) / r.rate, ch: r.ch || 1};
+    smpIdxCache = i;
+    try { localStorage.setItem(SMPIDX, JSON.stringify(i)); } catch (e) {}
   } catch (e) {}
 }
 async function smpFetchLocal(name) {
@@ -1992,7 +2038,7 @@ for (const b of document.querySelectorAll('.rec')) {
     recWartet = true;
     recSrc.name = name;
     el('recStop').hidden = false;
-    el('recInfo').textContent = 'recording ' + (recSrc.kind === 'track' ? 'track ' + (sel + 1) : recSrc.kind) + ' …';
+    el('recInfo').textContent = 'recording ' + (recSrc.kind === 'track' ? 'track ' + (sel + 1) : recSrc.kind) + ' \u2026';
     node.port.postMessage({fn: 'rec', slot, seconds: sek, source,
                            name: new TextEncoder().encode(name), ch: 2});
   };
@@ -3410,6 +3456,113 @@ function eqDraw() {
   cv.addEventListener('pointerup', () => { eq.drag = false; });
   cv.addEventListener('pointercancel', () => { eq.drag = false; });
 }
+
+// --- Sample-Bibliothek mit Ordnern ------------------------------------------------------------------
+// Wie der Explorer am Geraet: Ordner, Unterordner, Dateien; ganze Ordner importieren (mit Struktur)
+// und ganze Ordner in Slots laden. Die Klaenge liegen im Browser-Speicher (IndexedDB).
+const sl = {dir: ''};
+async function slOpen() {
+  if (!localStorage.getItem(SMPIDX)) await smpIdxRebuild();
+  el('slSlot').textContent = smpSel + 1;
+  slPaint();
+  el('smpLib').showModal();
+}
+function slEntries() {
+  const idx = smpIdx(), files = [], dirs = new Set();
+  const find = el('slFind').value.trim().toLowerCase();
+  for (const [name, r] of Object.entries(idx)) {
+    const d = r.dir || '';
+    if (find) { if ((d + '/' + name).toLowerCase().includes(find)) files.push({name, r}); continue; }
+    if (d === sl.dir) files.push({name, r});
+    else if (d.startsWith(sl.dir ? sl.dir + '/' : '')) dirs.add(d.slice(sl.dir ? sl.dir.length + 1 : 0).split('/')[0]);
+  }
+  files.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
+  return {dirs: [...dirs].sort((a, b) => a.localeCompare(b, undefined, {numeric: true})), files};
+}
+function slPaint() {
+  const {dirs, files} = slEntries();
+  el('slPath').textContent = '/' + sl.dir;
+  el('slUp').disabled = !sl.dir;
+  el('slCount').textContent = Object.keys(smpIdx()).length + ' samples';
+  const list = el('slList');
+  list.innerHTML = '';
+  for (const d of dirs) {
+    const b = document.createElement('button');
+    const n = Object.values(smpIdx()).filter(r => (r.dir || '') === (sl.dir ? sl.dir + '/' : '') + d || (r.dir || '').startsWith((sl.dir ? sl.dir + '/' : '') + d + '/')).length;
+    b.innerHTML = '<span class="n"></span><span class="v"></span>';
+    b.firstChild.textContent = '\u25b8 ' + d + '/'; b.lastChild.textContent = n;
+    b.onclick = () => { sl.dir = (sl.dir ? sl.dir + '/' : '') + d; el('slFind').value = ''; slPaint(); };
+    list.appendChild(b);
+  }
+  for (const {name, r} of files) {
+    const b = document.createElement('button');
+    b.innerHTML = '<span class="n"></span><span class="v"></span>';
+    b.firstChild.textContent = (el('slFind').value ? (r.dir ? r.dir + '/' : '') : '') + name;
+    b.lastChild.textContent = r.sec.toFixed(2) + ' s' + (r.ch === 2 ? ' ST' : '');
+    b.onclick = () => slLoad([name], smpSel);
+    list.appendChild(b);
+  }
+  if (!dirs.length && !files.length) {
+    const d = document.createElement('div'); d.className = 'hint';
+    d.textContent = el('slFind').value ? 'Nothing found.' : 'Empty. IMPORT FOLDER brings in a whole folder with its subfolders.';
+    list.appendChild(d);
+  }
+}
+async function slLoad(names, first) {
+  let slot = first, n = 0;
+  for (const name of names) {
+    while (slot < X.scSmpSlots() && slot !== first && (X.scSmpFrames(slot) || X.scSmpWanted(slot))) slot++;
+    if (slot >= X.scSmpSlots()) { el('slInfo').textContent = 'The pool is full.'; break; }
+    const rec = await smpFetchLocal(name);
+    if (!rec) continue;
+    if (!smpPut(slot, rec.data, rec.rate, rec.ch || 1, name)) { el('slInfo').textContent = 'The pool is full.'; break; }
+    cloudSmpPut(name, rec.data, rec.rate, rec.ch || 1);      // im Projekt: auch ins Konto
+    n++; slot++;
+  }
+  el('slInfo').textContent = n ? n + ' loaded from slot ' + (first + 1) + '.' : el('slInfo').textContent;
+  smpPaint(); buildParams();
+  if (names.length === 1 && n) el('smpLib').close();
+}
+const AUDIO_EXT = /\.(wav|wave|aif|aiff|mp3|m4a|aac|ogg|oga|opus|flac|caf)$/i;
+async function slImport(files) {
+  const ac = ctx || new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 48000);
+  const list = [...files].filter(f => AUDIO_EXT.test(f.name));
+  let done = 0, bad = 0;
+  for (const f of list) {
+    try {
+      const ab = await f.arrayBuffer();
+      let data, ch, rate;
+      const own = /\.wave?$/i.test(f.name) ? wavLesen(ab) : null;
+      if (own) { data = own.data; ch = own.ch; rate = own.rate; }
+      else {
+        const buf = await ac.decodeAudioData(ab.slice(0));
+        ch = buf.numberOfChannels >= 2 ? 2 : 1; rate = buf.sampleRate;
+        data = new Float32Array(buf.length * ch);
+        if (ch === 2) { const l = buf.getChannelData(0), r = buf.getChannelData(1); for (let i = 0; i < buf.length; i++) { data[i * 2] = l[i]; data[i * 2 + 1] = r[i]; } }
+        else data.set(buf.getChannelData(0));
+      }
+      const rel = (f.webkitRelativePath || f.name).split('/');
+      const name = rel.pop().replace(/\.[^.]+$/, '').slice(0, 20);
+      await smpStoreLocal(name, data, rate, ch, rel.join('/'));
+      done++;
+    } catch (e) { bad++; }
+    el('slInfo').textContent = 'importing \u2026 ' + done + ' / ' + list.length;
+  }
+  el('slInfo').textContent = done + ' imported' + (bad ? ', ' + bad + ' unreadable' : '') + '.';
+  if (list.length) { const top = (list[0].webkitRelativePath || '').split('/')[0]; if (top) sl.dir = top; }
+  slPaint();
+}
+el('smpLibBtn').onclick = slOpen;
+el('slClose').onclick = () => el('smpLib').close();
+el('slUp').onclick = () => { sl.dir = sl.dir.includes('/') ? sl.dir.slice(0, sl.dir.lastIndexOf('/')) : ''; slPaint(); };
+el('slFind').oninput = () => slPaint();
+el('slDirIn').onchange = async () => { const fs = [...el('slDirIn').files]; el('slDirIn').value = ''; await slImport(fs); };
+document.querySelector('label[for=slDirIn]').addEventListener('click', ev => { ev.preventDefault(); el('slDirIn').click(); });
+el('slLoadDir').onclick = () => {
+  const {files} = slEntries();
+  if (!files.length) { el('slInfo').textContent = 'No files in this folder.'; return; }
+  slLoad(files.map(f => f.name), smpSel);
+};
 
 const WORKLET_URL = 'worklet.js';
 boot();
