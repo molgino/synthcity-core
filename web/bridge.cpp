@@ -492,6 +492,18 @@ int scInsertVisible(int track, int p) {
     int type = scGet(track, insertParamSlot(insertStage(p)));
     return insertFieldVisible(type, insertField(p));
 }
+// Master: Gain Reduction des Kompressors und des Limiters in dB (fuer die Anzeige)
+float scMasterReduction() { return gEng.mastering.compressor.reductionDb(); }
+float scLimiterReduction() {
+    const float g = gEng.mastering.gain;
+    return g < 1.0f && g > 1e-6f ? -20.0f * log10f(g) : 0.0f;
+}
+// Antwort des Master-EQ in dB bei hz - aus den Filtern, die der Kern wirklich rechnet.
+float scEqResponseDb(float hz, float rate) {
+    static MasterEq eq;
+    eq.configure(gEng.P.g, rate, true);
+    return (float)masterEqResponseDb(eq, hz, rate);
+}
 float scInsertReduction(int track, int stage) {
     if (track < 0 || track >= NTRACKS || stage < 0 || stage >= INSERT_STAGES) return 0.0f;
     return gEng.inserts[track][stage].reductionDb();

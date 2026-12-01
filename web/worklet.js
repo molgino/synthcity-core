@@ -130,6 +130,8 @@ class SynthCityNode extends AudioWorkletProcessor {
       for (let t = 0; t < 8; t++)
         for (let slot = 0; slot < 2; slot++) insertReduction.push(this.x.scInsertReduction(t, slot));
       this.port.postMessage({type: 'pos', steps, peak: this.peak, insertReduction,
+                             masterGr: this.x.scMasterReduction ? this.x.scMasterReduction() : 0,
+                             limGr: this.x.scLimiterReduction ? this.x.scLimiterReduction() : 0,
                              pat: this.x.scPattern(), next: this.x.scPatNext(),
                              songOn: this.x.scSongOn(), songPos: this.x.scSongPos(),
                              songMute: this.x.scSongMuteNow(), morph: this.x.scMorph()});
