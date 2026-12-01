@@ -655,6 +655,15 @@ int scSliceLocksUndo(int track) {
 int   scRecStart(int slot, float seconds, const char* name, int ch) {
     return gEng.recStart(slot, seconds, name, ch);
 }
+// Mit Quelle: -1 = Master, -2 = Eingang (die Huelle liefert ihn mit scRecFeed), 0..7 = eine Spur
+// hinter ihren Inserts und ohne Sends.
+int   scRecStartSrc(int slot, float seconds, const char* name, int ch, int source) {
+    return gEng.recStart(slot, seconds, name, ch, source);
+}
+// Eingang: stereo verschraenkte Bilder (L,R,...), nur waehrend einer Eingangs-Aufnahme
+void  scRecFeed(const float* stereo, int frames) {
+    if (gEng.recOn && gEng.recSource == Engine::REC_INPUT) gEng.recWrite(stereo, frames);
+}
 void  scRecStop()   { gEng.recStop(); }
 int   scRecOn()     { return gEng.recOn ? 1 : 0; }
 int   scRecFrames() { return gEng.recFrames(); }

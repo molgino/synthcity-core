@@ -67,7 +67,10 @@ class SynthCityNode extends AudioWorkletProcessor {
     const np = this.x.scAlloc(nb.length + 1);
     const nm = new Uint8Array(this.x.memory.buffer, np, nb.length + 1);
     nm.set(nb); nm[nb.length] = 0;
-    const n = this.x.scRecStart(m.slot, m.seconds, np, m.ch || 2);
+    const src = m.source === undefined ? -1 : m.source;
+    const n = this.x.scRecStartSrc ? this.x.scRecStartSrc(m.slot, m.seconds, np, m.ch || 2, src)
+                                   : this.x.scRecStart(m.slot, m.seconds, np, m.ch || 2);
+    this.recInput = n > 0 && src === -2;
     this.recSlot = n > 0 ? m.slot : -1;
     this.port.postMessage({type: 'recStart', slot: m.slot, frames: n});
   }
@@ -93,6 +96,16 @@ class SynthCityNode extends AudioWorkletProcessor {
     const L = out[0][0], R = out[0][1] || out[0][0];
     const n = L.length;
     if (!this.ready) { L.fill(0); R.fill(0); return true; }
+    // Eingang (Mikrofon/Line) in den Recorder: nur waehrend einer Eingangs-Aufnahme
+    if (this.recInput && _in[0] && _in[0].length && this.x.scRecFeed) {
+      const iL = _in[0][0], iR = _in[0][1] || _in[0][0];
+      if (!this.inBuf) this.inBuf = this.x.scAlloc(256 * 2 * 4);
+      const f = new Float32Array(this.x.memory.buffer, this.inBuf, n * 2);
+      for (let i = 0; i < n; i++) { f[i * 2] = iL[i]; f[i * 2 + 1] = iR[i]; }
+      this.x.scRecFeed(this.inBuf, n);
+      this.inPeak = 0;
+      for (let i = 0; i < n; i++) { const a = Math.abs(iL[i]); if (a > this.inPeak) this.inPeak = a; }
+    }
     this.x.scRender(this.buf, n);
     const f = new Float32Array(this.x.memory.buffer, this.buf, n * 2);
     let peak = 0;
@@ -116,6 +129,7 @@ class SynthCityNode extends AudioWorkletProcessor {
     if (this.recSlot >= 0 && !this.x.scRecOn()) {       // die Aufnahme ist gerade fertig
       const slot = this.recSlot;
       this.recSlot = -1;
+      this.recInput = false;
     this.peak = 0;
       const frames = this.x.scSmpFrames(slot), ch = this.x.scSmpCh(slot);
       const data = new Float32Array(this.x.memory.buffer, this.x.scSmpData(slot),

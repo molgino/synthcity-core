@@ -267,6 +267,7 @@ footer {
 #songEdit .chips button.cur { background: var(--amber); color: #15100a; border-color: var(--amber); }
 #songEdit .chips span { align-self: center; font-family: var(--mono); font-size: 12px; padding: 0 4px; }
 .songdlg .sheet { max-height: 30vh; }
+#recSrc button.on { background: var(--amber); color: #15100a; border-color: var(--amber); }
 #recPanel button { min-height: 32px; padding: 0 8px; font-size: 11px; }
 #recPanel button.cur { background: var(--amber); color: #15100a; border-color: var(--amber); }
 #recPanel span { font-family: var(--mono); font-size: 12px; }
@@ -571,12 +572,19 @@ textarea {
     <input type="file" id="smpFile" multiple
            accept=".wav,.wave,.aif,.aiff,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.caf,audio/wav,audio/x-wav,audio/wave,audio/aiff,audio/mpeg,audio/mp4,audio/ogg,audio/flac,audio/*">
     <div class="sheet" id="smpList"></div>
-    <div class="lbl" style="margin-top:4px">Resample the output</div>
+    <div class="lbl" style="margin-top:4px">Record into the pool</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap" id="recSrc">
+      <button data-src="master" class="on">MASTER</button>
+      <button data-src="track">TRACK</button>
+      <button data-src="input">INPUT / MIC</button>
+    </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="rec" data-takte="1">1 BAR</button>
       <button class="rec" data-takte="2">2 BARS</button>
       <button class="rec" data-takte="4">4 BARS</button>
       <button class="rec" data-takte="8">8 BARS</button>
+      <button class="rec" data-takte="0">FREE</button>
+      <button id="recStop" hidden>STOP</button>
       <span class="hint" id="recInfo" style="align-self:center"></span>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -799,7 +807,7 @@ async function audioOn() {
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   await ctx.audioWorklet.addModule(WORKLET_URL);
   node = new AudioWorkletNode(ctx, 'synthcity', {
-    numberOfInputs: 0, outputChannelCount: [2],
+    numberOfInputs: 1, outputChannelCount: [2],          // Eingang: Mikrofon/Line fuer den Recorder
     processorOptions: {bytes: await fetch('synthcity.wasm').then(r => r.arrayBuffer()),
                        doc: new TextEncoder().encode(text)}
   });
@@ -830,11 +838,13 @@ async function audioOn() {
     if (e.data.type === 'smp') { if (e.data.n) smpAck.add(e.data.slot); smpPaint(); }
     if (e.data.type === 'recStart' && !e.data.frames) {
       recWartet = false;
+      el('recStop').hidden = true;
       el('recInfo').textContent = 'No room in the pool.';
     }
     if (e.data.type === 'rec') {                 // fertig: ins Modell und in den Speicher
-      const name = 'aufnahme ' + (e.data.slot + 1);
+      const name = recSrc.name || 'aufnahme ' + (e.data.slot + 1);
       recWartet = false;
+      el('recStop').hidden = true;
       if (smpPut(e.data.slot, e.data.data, e.data.rate, e.data.ch, name)) {
         smpAck.add(e.data.slot);
         smpStore(name, e.data.data, e.data.rate, e.data.ch);
@@ -1933,24 +1943,62 @@ async function smpLoadFiles(files) {
 // Aufgenommen wird im Audio-Faden; das Ergebnis kommt zurueck und landet im Modell und im
 // eigenen Speicher. Ohne laufenden Klang gibt es nichts aufzunehmen - darum erst PLAY.
 let recWartet = false;
+// Quelle: MASTER (was herauskommt), TRACK (die gewaehlte Spur hinter ihren Inserts, ohne Sends)
+// oder INPUT (Mikrofon/Line des Geraets - der Browser fragt einmal nach der Erlaubnis).
+const recSrc = {kind: 'master', stream: null, node: null, name: ''};
+async function recInputOn() {
+  if (recSrc.node) return true;
+  try {
+    await audioOn();
+    if (ctx.state === 'suspended') await ctx.resume();
+    recSrc.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
+    recSrc.node = ctx.createMediaStreamSource(recSrc.stream);
+    recSrc.node.connect(node);
+    return true;
+  } catch (e) {
+    el('recInfo').textContent = 'No input: ' + ((e && (e.name === 'NotAllowedError' ? 'permission denied' : e.message)) || e);
+    return false;
+  }
+}
+function recInputOff() {
+  if (recSrc.node) { try { recSrc.node.disconnect(); } catch (e) {} recSrc.node = null; }
+  if (recSrc.stream) { for (const t of recSrc.stream.getTracks()) t.stop(); recSrc.stream = null; }
+}
+function recSrcPaint() {
+  for (const b of el('recSrc').children) b.classList.toggle('on', b.dataset.src === recSrc.kind);
+  const t = el('recSrc').querySelector('[data-src=track]');
+  t.textContent = sel < FXT ? 'TRACK ' + (sel + 1) : 'TRACK (pick one)';
+}
+for (const b of el('recSrc').children) b.onclick = async () => {
+  recSrc.kind = b.dataset.src;
+  if (recSrc.kind === 'input') { if (await recInputOn()) el('recInfo').textContent = 'Input ready.'; }
+  else recInputOff();
+  recSrcPaint();
+};
 for (const b of document.querySelectorAll('.rec')) {
   b.onclick = async () => {
-    if (!node) { el('recInfo').textContent = 'Press PLAY first.'; return; }
     if (recWartet) return;
+    if (recSrc.kind === 'input') { if (!(await recInputOn())) return; }
+    else if (!node || !playing) { el('recInfo').textContent = 'Press PLAY first - the recorder captures what plays.'; return; }
+    if (recSrc.kind === 'track' && sel >= FXT) { el('recInfo').textContent = 'Select an audio track first.'; return; }
     let slot = -1;
     for (let i = 0; i < X.scSmpSlots(); i++)
       if (!X.scSmpFrames(i) && !X.scSmpWanted(i)) { slot = i; break; }
     if (slot < 0) { el('recInfo').textContent = 'No free slot.'; return; }
     const takte = +b.dataset.takte;
-    const sek = takte * 4 * 60 / X.scGet(-1, bpmSlot());
-    const name = 'aufnahme ' + (slot + 1);
+    const sek = takte ? takte * 4 * 60 / X.scTempoNow() : 0;        // 0 = bis STOP (oder der Vorrat voll ist)
+    const source = recSrc.kind === 'master' ? -1 : recSrc.kind === 'input' ? -2 : sel;
+    const name = (recSrc.kind === 'input' ? 'input ' : recSrc.kind === 'track' ? 'track' + (sel + 1) + ' ' : 'aufnahme ') + (slot + 1);
     recWartet = true;
-    el('recInfo').textContent = 'recording \u2026';
-    node.port.postMessage({fn: 'rec', slot, seconds: sek,
+    recSrc.name = name;
+    el('recStop').hidden = false;
+    el('recInfo').textContent = 'recording ' + (recSrc.kind === 'track' ? 'track ' + (sel + 1) : recSrc.kind) + ' …';
+    node.port.postMessage({fn: 'rec', slot, seconds: sek, source,
                            name: new TextEncoder().encode(name), ch: 2});
   };
 }
-el('smpBtn').onclick = () => { smpPaint(); el('recInfo').textContent = ''; el('smp').showModal(); };
+el('recStop').onclick = () => { if (node) node.port.postMessage({fn: 'scRecStop', args: []}); };
+el('smpBtn').onclick = () => { smpPaint(); recSrcPaint(); el('recInfo').textContent = ''; el('smp').showModal(); };
 
 // --- Sample-Editor ---------------------------------------------------------------------------
 // Start, Ende und Schleifenanfang samplegenau setzen. Die Punkte gehoeren dem Sample, nicht
