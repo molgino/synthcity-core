@@ -146,6 +146,20 @@ Jeder Speicher-Zugriff hat eine Frist, damit ein hängender Browser-Speicher das
 blockiert. `tests/konto.js` spielt zwei Geräte gegen ein nachgebautes Konto durch. **NEU (DEMO)** im DOK-Fenster (zwei Tipps) fängt von vorn an. Ein Browser-Test ändert das
 Tempo, lädt neu und vergleicht das ganze Dokument.
 
+## Web-App: Bilder, Master-EQ, Recorder, Sample-Bibliothek, Auswahl
+
+- **Bilder zu den Reglern:** AMP- und Filter-Hüllkurve, LFO 1/2 und Mod-Hüllkurve, die vier
+  FM-Operatoren, Kompressor-/Clipper-Kennlinien der Inserts mit Gain-Reduction-Verlauf und auf der
+  FX-Spur Master-Kompressor, Limiter und Clipper. Im Lock- und Scene-Modus zeigen sie die
+  gelockten Werte.
+- **VISUAL MASTER EQ** (FX-Spur): acht Bänder, die Kurve rechnet der Kern (`scEqResponseDb`,
+  dieselben Filter, die er spielt), dazu das Ausgangsspektrum. Punkte ziehen = Frequenz/Gain.
+- **Recorder** (SMP): Quelle MASTER, eine SPUR (hinter ihren Inserts, ohne Sends) oder
+  INPUT/MIC; 1/2/4/8 Takte oder FREI bis STOP.
+- **Sample-Bibliothek** (SMP → SAMPLE LIBRARY): Ordner und Unterordner, Suche, ganze Ordner
+  importieren (mit Struktur) und ganze Ordner in Slots laden.
+- **SEL** (oder Umschalt+Klick): Steps über mehrere Spuren auswählen, kopieren, einfügen, leeren.
+
 ## Web-App: Rückgängig, Sounds und Kits
 
 **Rückgängig/Wiederholen:** ↶ und ↷ in der Kopfzeile, am Rechner auch **Strg+Z** und
