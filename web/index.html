@@ -138,6 +138,12 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
   background: var(--lock);
 }
 .pad.held { outline: 2px solid var(--lock); outline-offset: 2px; }
+.pad.insel { outline: 2px solid var(--amber); outline-offset: 2px; }
+.trk.insel { box-shadow: inset -3px 0 0 var(--amber); }
+.selbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; margin-bottom: 8px; border-radius: 6px;
+  background: var(--amber); color: #15100a; font-size: 11px; font-weight: 700; letter-spacing: .08em; flex-wrap: wrap; }
+.selbar button { background: #15100a; color: #ffe3b0; border-color: #15100a; min-height: 32px; }
+#selBtn.on { background: var(--amber); color: #15100a; border-color: var(--amber); }
 
 /* --- Regler der gewaehlten Spur --- */
 .params { overflow-y: auto; overscroll-behavior: contain; padding-bottom: 8px; }
@@ -429,6 +435,14 @@ textarea {
           <button class="tiny" id="lockDone">DONE</button>
         </div>
         <div class="pats" id="pats"></div>
+        <div class="selbar" id="selbar" hidden>
+          <span id="selTxt">SELECT</span>
+          <div class="spacer"></div>
+          <button class="tiny" id="selCopy">COPY</button>
+          <button class="tiny" id="selPaste">PASTE</button>
+          <button class="tiny" id="selClear">CLEAR</button>
+          <button class="tiny" id="selDone">DONE</button>
+        </div>
         <div class="scenebar" id="scenebar" hidden>
           <span id="sceneTxt">SCENE A</span>
           <div class="spacer"></div>
@@ -439,6 +453,7 @@ textarea {
           <button class="tiny patbtn" id="patToggle" aria-label="Show or hide patterns">P1 &#9662;</button>
           <button class="lbl padtitle" id="padTitle" aria-label="Scale settings">Track 1 &middot; 16 Steps</button>
           <div class="spacer"></div>
+          <button class="tiny" id="selBtn" aria-label="Select steps" title="Select steps to copy/paste (Shift+click)">SEL</button>
           <button class="tiny" id="lenDn" aria-label="Track shorter">&minus;</button>
           <button class="tiny" id="lenUp" aria-label="Track longer">+</button>
         </div>
@@ -794,8 +809,9 @@ const str = p => {
 };
 // Jeder Befehl geht an BEIDE Kerne: der eine zeigt an, der andere klingt.
 const cmd = (fn, ...args) => {
-  X[fn](...args);
+  const r = X[fn](...args);
   if (node) node.port.postMessage({fn, args});
+  return r;
 };
 
 async function boot() {
@@ -941,6 +957,7 @@ function buildRail() {
       if (lang) { lang = false; return; }
       sel = t;
       if (lockStep >= 0) closeLock();
+      if (selx.on && selx.t0 >= 0) selTrackChanged();
       buildPads(); buildParams();                      // der Scene-Modus bleibt: naechste Spur, dieselbe Scene
     });
     r.appendChild(d);
@@ -1051,6 +1068,8 @@ function buildPads() {
     let timer = null, moved = false, x0 = 0, y0 = 0;
     p.addEventListener('pointerdown', e => {
       moved = false; x0 = e.clientX; y0 = e.clientY;
+      selx.shift = !!e.shiftKey;
+      if (selx.on || selx.shift) { timer = setTimeout(() => { timer = null; }, 100000); return; }   // im Auswahlmodus kein Lock-Halten
       timer = setTimeout(() => { timer = null; openLock(s); }, 350);   // halten = Lock-Modus
     }, {passive: true});
     p.addEventListener('pointermove', e => {
@@ -1060,6 +1079,7 @@ function buildPads() {
       if (timer === null) return;                 // der lange Druck hat schon gewirkt
       clearTimeout(timer); timer = null;
       if (moved) return;
+      if (selx.on || selx.shift) { selTap(s, selx.shift); selx.shift = false; return; }
       if (lockStep >= 0 || sel === FXT) { openLock(s); return; } // Lock-Modus; FX-Spur hat nur Locks
       // Ein trigless Step wird zum Trig - seine Locks bleiben. Nur ein Trig, der
       // ausgeschaltet wird, nimmt seine Locks mit.
@@ -1537,6 +1557,7 @@ function paint() {
   const rail = el('rail').children;
   for (let t = 0; t < rail.length; t++) {
     rail[t].classList.toggle('sel', t === sel);
+    rail[t].classList.toggle('insel', selx.on && selx.t0 >= 0 && t >= Math.min(selx.t0, selx.t1) && t <= Math.max(selx.t0, selx.t1));
     rail[t].classList.toggle('muted', !!X.scIsMute(t));
     rail[t].classList.toggle('smuted', t < 8 && songAn() && !!(((node && playing) ? songView.mute : X.scSongMuteNow()) >> t & 1));
   }
@@ -1573,6 +1594,7 @@ function paint() {
     pads[i].classList.toggle('out', s >= len);
     pads[i].classList.toggle('now', playing && posSteps[sel] === s);
     pads[i].classList.toggle('held', s === lockStep);
+    pads[i].classList.toggle('insel', selHas(sel, s));
     pads[i].querySelector('.lk').hidden = X.scNLocks(sel, s) === 0;
   }
   if (sel < FXT && grpSel === 'Inserts') {
@@ -3562,6 +3584,75 @@ el('slLoadDir').onclick = () => {
   const {files} = slEntries();
   if (!files.length) { el('slInfo').textContent = 'No files in this folder.'; return; }
   slLoad(files.map(f => f.name), smpSel);
+};
+
+// --- Steps auswaehlen, kopieren, einfuegen (wie FN am Geraet) ----------------------------------------
+// SEL an: erster Tipp = Anfang, weitere Tipps = Ende (auch auf einer anderen Spur ueber die
+// Spurleiste). COPY nimmt den Bereich - Trigs, Locks, Bedingungen; PASTE legt ihn ab dem gewaehlten
+// Step der gewaehlten Spur ab. Am Rechner geht dasselbe mit Umschalt+Klick.
+const selx = {on: false, shift: false, t0: -1, s0: -1, t1: -1, s1: -1};
+const selHas = (t, s) => selx.t0 >= 0 && t >= Math.min(selx.t0, selx.t1) && t <= Math.max(selx.t0, selx.t1)
+                       && s >= Math.min(selx.s0, selx.s1) && s <= Math.max(selx.s0, selx.s1);
+function selOn(on) {
+  selx.on = on;
+  if (!on) selx.t0 = -1;
+  if (on && lockStep >= 0) closeLock();
+  el('selBtn').classList.toggle('on', on);
+  el('selbar').hidden = !on;
+  selInfo();
+}
+function selInfo(msg) {
+  if (msg) { el('selTxt').textContent = msg; return; }
+  if (selx.t0 < 0) { el('selTxt').textContent = 'TAP FIRST STEP'; return; }
+  const nt = Math.abs(selx.t1 - selx.t0) + 1, ns = Math.abs(selx.s1 - selx.s0) + 1;
+  el('selTxt').textContent = ns + ' STEP' + (ns > 1 ? 'S' : '') + (nt > 1 ? ' \u00d7 ' + nt + ' TRACKS' : '') + ' \u00b7 FROM ' + (Math.min(selx.s0, selx.s1) + 1);
+}
+function selTap(s, extend) {
+  if (!selx.on) selOn(true);
+  if (selx.t0 < 0 || (!extend && selx.t0 === selx.t1 && selx.s0 === selx.s1 && selx.t0 === sel && selx.s0 === s)) {
+    if (selx.t0 >= 0) { selx.t0 = -1; selInfo(); return; }      // derselbe Step noch einmal: Auswahl weg
+    selx.t0 = selx.t1 = sel; selx.s0 = selx.s1 = s;
+  } else if (!extend && selx.t0 >= 0 && selx.t0 === selx.t1 && selx.s0 !== selx.s1 && selx.t0 === sel) {
+    selx.t0 = selx.t1 = sel; selx.s0 = selx.s1 = s;               // fertiger Bereich + neuer Tipp: neu anfangen
+  } else { selx.t1 = sel; selx.s1 = s; }
+  if ((selx.t0 === FXT) !== (selx.t1 === FXT)) { selx.t0 = selx.t1 = sel; selx.s0 = selx.s1 = s; }   // FX nur fuer sich
+  selInfo();
+}
+function selTrackChanged() {
+  if ((selx.t0 === FXT) !== (sel === FXT)) return;
+  selx.t1 = sel;
+  selInfo();
+}
+el('selBtn').onclick = () => selOn(!selx.on);
+el('selDone').onclick = () => selOn(false);
+el('selCopy').onclick = () => {
+  if (selx.t0 < 0) { selInfo('TAP STEPS FIRST'); return; }
+  const n = cmd('scClipStepRange', Math.min(selx.t0, selx.t1), Math.min(selx.s0, selx.s1),
+                Math.max(selx.t0, selx.t1), Math.max(selx.s0, selx.s1));
+  selInfo(n ? 'COPIED ' + n + ' STEPS \u00b7 TAP TARGET, PASTE' : 'NOTHING TO COPY');
+  // Fuer das Einfuegen: der naechste Tipp waehlt das Ziel
+  selx.t0 = -1;
+};
+el('selPaste').onclick = () => {
+  if (selx.t0 < 0) { selInfo('TAP THE TARGET STEP'); return; }
+  const t = Math.min(selx.t0, selx.t1), st = Math.min(selx.s0, selx.s1);
+  const n = cmd('scPasteStepRange', t, st);
+  selInfo(n ? 'PASTED ' + n + ' STEPS' : 'NOTHING TO PASTE HERE');
+  if (n) { selx.t0 = -1; buildPads(); buildParams(); }
+};
+el('selClear').onclick = () => {
+  if (selx.t0 < 0) { selInfo('TAP STEPS FIRST'); return; }
+  let n = 0;
+  for (let t = Math.min(selx.t0, selx.t1); t <= Math.max(selx.t0, selx.t1); t++)
+    for (let st = Math.min(selx.s0, selx.s1); st <= Math.max(selx.s0, selx.s1); st++) {
+      if (X.scStepGet(t, st) || X.scNLocks(t, st)) n++;
+      for (const p of P)
+        if (t === FXT ? (p.scope !== 1 && /^(fx\.|master\.)/.test(p.id)) : (p.scope === 1 && p.insert < 0))
+          if (X.scLockGet(t, st, p.slot) !== -32768) cmd('scLockClear', t, st, p.slot);
+      if (X.scStepGet(t, st)) cmd('scStepSet', t, st, 0);
+    }
+  selInfo('CLEARED ' + n + ' STEPS');
+  buildPads(); buildParams();
 };
 
 const WORKLET_URL = 'worklet.js';
