@@ -941,7 +941,7 @@ static int tabOf(const ParamDef& d) {
     static const struct { const char* k; int t; } M[] = {
         {"note", TAB_TRIG}, {"vel", TAB_TRIG}, {"len", TAB_TRIG}, {"prob", TAB_TRIG}, {"cond", TAB_TRIG},
         {"micro", TAB_TRIG}, {"ratchet", TAB_TRIG}, {"quant", TAB_TRIG},
-        {"nt2", TAB_CHRD}, {"nt3", TAB_CHRD}, {"nt4", TAB_CHRD}, {"vmode", TAB_CHRD},
+        {"nt2", TAB_CHRD}, {"nt3", TAB_CHRD}, {"nt4", TAB_CHRD}, {"vmode", TAB_CHRD}, {"glide", TAB_CHRD}, {"uni", TAB_CHRD},
         {"machine", TAB_SRC}, {"smp", TAB_SRC}, {"sample", TAB_SRC}, {"src", TAB_SRC}, {"poly1", TAB_SRC}, {"poly2", TAB_SRC},
         {"fm1", TAB_SRC}, {"fm2", TAB_SRC}, {"fm3", TAB_SRC}, {"fm4", TAB_SRC}, {"flt", TAB_FLTR}, {"bw", TAB_FLTR},
         {"amp", TAB_AMP}, {"vol", TAB_MIX}, {"pan", TAB_MIX}, {"send", TAB_MIX},

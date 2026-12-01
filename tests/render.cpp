@@ -1031,11 +1031,63 @@ int main() {
         chk(bin(a, 12000, 523.25f, 48000.0f) > bin(a, 12000, 261.63f, 48000.0f) * 4.0f,
             "LEGATO: die neue Note klingt nicht");
 
+        // GLIDE: MONO, Step 0 = C4, Step 4 = C5. Ohne Glide steht die neue Note sofort,
+        // mit Glide liegt die Tonhoehe kurz nach dem Anschlag noch dazwischen.
+        for (int g = 0; g < 2; g++) {
+            t = halte(60);
+            t->p[SL("trk.vmode")] = 1;
+            t->p[SL("trk.glide")] = g ? 90 : 0;                // ~0,5 s
+            t->s[4].setLock(SL("trk.note"), 72);
+            e.start(); e.render(a, 24000 + 2400);               // 50 ms nach dem zweiten Anschlag
+            float note = 0;
+            for (int i = 0; i < NVOICES; i++) if (e.v[i].used && e.v[i].env.st != Env::REL) note = e.v[i].pm[SL("trk.note")];
+            if (g) chk(note > 60.5f && note < 71.0f, "GLIDE: die Note gleitet nicht von C4 nach C5");
+            else   chk(note > 71.5f && note < 72.5f, "ohne GLIDE steht die neue Note nicht sofort");
+        }
+        // GLIDE im LEGATO nimmt die eingestellte Zeit statt 30 ms
+        t = halte(60);
+        t->p[SL("trk.vmode")] = 2; t->p[SL("trk.glide")] = 90;
+        t->s[4].setLock(SL("trk.note"), 72);
+        e.start(); e.render(a, 24000 + 4800);                   // 100 ms danach: mit 30 ms laengst da
+        {
+            float note = 0; int n = 0;
+            for (int i = 0; i < NVOICES; i++) if (e.v[i].used && e.v[i].env.st != Env::REL) { n++; note = e.v[i].pm[SL("trk.note")]; }
+            chk(n == 1 && note > 60.5f && note < 71.0f, "LEGATO + GLIDE: die Note gleitet nicht langsam");
+        }
+        // UNISON: 3 Stimmen je Note, verstimmt und breit; aus ist es mono und eine Stimme
+        {
+            static float u1[N * 2], u3[N * 2];
+            t = halte(60); t->p[SL("trk.pan")] = 64;
+            e.start(); e.render(u1, N);
+            chk(stimmen(0) == 1, "UNISON aus: mehr als eine Stimme");
+            t = halte(60); t->p[SL("trk.pan")] = 64;
+            t->p[SL("trk.uni")] = 3; t->p[SL("trk.uni.det")] = 127; t->p[SL("trk.uni.spr")] = 127;
+            e.start(); e.render(u3, N);
+            chk(stimmen(0) == 3, "UNISON 3: nicht drei Stimmen");
+            float dmin = 1e9f, dmax = -1e9f;
+            for (int i = 0; i < NVOICES; i++) if (e.v[i].used && e.v[i].track == 0) {
+                dmin = fminf(dmin, e.v[i].uniDet); dmax = fmaxf(dmax, e.v[i].uniDet); }
+            chk(fabsf(dmin + 0.5f) < 0.01f && fabsf(dmax - 0.5f) < 0.01f, "UNISON: Verstimmung nicht +-50 Cent");
+            double diff1 = 0, diff3 = 0;
+            for (int i = 0; i < N; i++) { diff1 += fabs(u1[2 * i] - u1[2 * i + 1]); diff3 += fabs(u3[2 * i] - u3[2 * i + 1]); }
+            chk(diff1 < 1e-3 && diff3 > 1.0, "UNISON: SPREAD macht das Signal nicht breit");
+            const float r1 = rms(u1, N), r3 = rms(u3, N);
+            printf("  Unisono-Pegel: 1 Stimme %.3f, 3 Stimmen %.3f\n", r1, r3);
+            chk(r3 > r1 * 0.5f && r3 < r1 * 2.0f, "UNISON: Pegel springt zu stark");
+            // Akkord x Unisono bleibt bei hoechstens 16 Stimmen
+            t = halte(60); t->p[SL("trk.uni")] = 8;
+            t->p[SL("trk.nt2")] = 25 + 4; t->p[SL("trk.nt3")] = 25 + 7; t->p[SL("trk.nt4")] = 25 + 12;
+            e.start(); e.render(a, 256);
+            chk(stimmen(0) <= 16, "Akkord x Unisono belegt mehr als 16 Stimmen");
+        }
+
         // Im Dokument
         t = halte(60);
         t->p[SL("trk.vmode")] = 1; t->s[3].setLock(SL("trk.nt3"), 32);
+        t->p[SL("trk.glide")] = 40; t->p[SL("trk.uni")] = 4;
         static Doc d; d.clear(); projectToDoc(e.P, d);
         static Project Q; projectFromDoc(d, Q);
+        chk(Q.pat[0].t[0].p[SL("trk.glide")] == 40 && Q.pat[0].t[0].p[SL("trk.uni")] == 4, "GLIDE/UNISON ueberleben das Dokument nicht");
         chk(Q.pat[0].t[0].p[SL("trk.vmode")] == 1 && Q.pat[0].t[0].s[3].nLock == 1,
             "Akkord und Stimmenmodus ueberleben das Dokument nicht");
     }

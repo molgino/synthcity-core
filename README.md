@@ -825,6 +825,20 @@ bisher. Der Einzelspur-Recorder nimmt hinter den Inserts
 und ohne Send-Effekte auf. Einstellungen sind pro Pattern und Spur gespeichert. Beide
 Inserts sind beim Laden alter Projekte aus.
 
+## Glide und Unisono
+
+Im Reiter **CHRD** neben VOICES:
+
+- **GLIDE** (aus, 1 ms … 10 s): jede neue Note gleitet von der vorigen Note der Spur. In MONO
+  klassisches Portamento, in LEGATO bestimmt GLIDE die Gleitzeit (ohne GLIDE 30 ms), in POLY
+  gleitet jeder neue Anschlag. Akkordnoten gleiten parallel; ein Slide-Lock auf NOTE hat Vorrang.
+- **UNISON** (aus, 2–8 Stimmen) mit **DETUNE** (bis ±50 Cent für die äußeren Stimmen) und
+  **SPREAD** (Panorama-Breite). Die Stimmen liegen gleichmäßig verteilt; der Pegel sinkt mit
+  1/√n, damit es nicht lauter wird. Akkord × Unisono ist auf 16 Stimmen je Anschlag begrenzt.
+
+Alle vier lassen sich locken und sind Mod-Ziele (beim Anschlag). Alte Projekte laden mit GLIDE
+aus und UNISON aus und klingen bitgleich wie vorher.
+
 ## Klänge und Kits
 
 **SELECT → Sounds & kits** öffnet die Bibliothek. Ein **Sound** ist der Klang einer Spur: alle

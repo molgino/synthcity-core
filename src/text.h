@@ -301,6 +301,14 @@ inline void paramText(const ParamDef& d, float v, char* out, int n, int mach = -
         if (!strcmp(f, "depth")) { snprintf(out, n, "%+.0f %%", (double)pBip(v) * 100.0); return; }
     }
     if (d.kind == PK_COND)             { condText((int)(v + 0.5f), out, n); return; }
+    if (!strcmp(d.id, "trk.glide") && v < 0.5f) { snprintf(out, n, "OFF"); return; }
+    if (!strcmp(d.id, "trk.uni")) {
+        int k = (int)(v + 0.5f);
+        if (k <= 1) snprintf(out, n, "OFF"); else snprintf(out, n, "%d VOICES", k);
+        return;
+    }
+    if (!strcmp(d.id, "trk.uni.det")) { snprintf(out, n, "%.0f cent", (double)uniDetuneCents(v)); return; }
+    if (!strcmp(d.id, "trk.uni.spr")) { snprintf(out, n, "%.0f %%", v * 100.0 / 127.0); return; }
     if (!strcmp(d.id, "trk.flt.freq")) {
         float hz = pFreq(v);
         if (hz >= 1000.0f) snprintf(out, n, "%.1f kHz", hz / 1000.0f);

@@ -96,6 +96,7 @@ struct Voice {
     // Eingang geaendert hat. Gleicher Eingang, gleiches Ergebnis - der Klang bleibt bitgleich.
     struct Memo { float in = -1e30f, out = 0.0f; };
     Memo mHz, mBase, mGain, mReso, mEnv;
+    float uniDet = 0.0f, uniPan = 0.0f, uniGain = 1.0f;   // Unisono: Verstimmung (Halbtoene), Pan-Versatz, Pegel
     float cPanIn = -1e30f, cFc = -1e30f, cQ = -1e30f, cBb = -1e30f, cBw = -1e30f, cSr = 0.0f;
     int   cFt = -1;
 
@@ -129,7 +130,8 @@ struct Voice {
 
     void start(const Machine* mc, int tr, int st, const float* pp, float v,
                int64_t lenSamples, float sr, uint64_t when, VoiceLocks lockMask, const float* live,
-               const SamplePool& pl) {
+               const SamplePool& pl, float detune = 0.0f, float panOffset = 0.0f, float level = 1.0f) {
+        uniDet = detune; uniPan = panOffset; uniGain = level;
         mHz = Memo(); mBase = Memo(); mGain = Memo(); cPanIn = cFc = cQ = cBb = cBw = -1e30f; cFt = -1; cSr = 0.0f;
         mach = mc; pool = &pl;
         static const int sMachine = paramSlot(paramFind("trk.machine"));
@@ -219,7 +221,8 @@ struct Voice {
         const Slots& s = S();
         if (mod.apply(pf, pm, CTL, sr))          // Amp-Huellkurve moduliert: Zeiten neu rechnen
             env.setup(pTime(pm[s.atk]), pTime(pm[s.dec]), pLevel(pm[s.sus]), pTime(pm[s.rel]), sr);
-        if (pm[s.note] != mHz.in)    { mHz.in = pm[s.note];    mHz.out = noteHz(mHz.in); }
+        const float noteNow = pm[s.note] + uniDet;
+        if (noteNow != mHz.in)       { mHz.in = noteNow;       mHz.out = noteHz(mHz.in); }
         if (pm[s.fFreq] != mBase.in) { mBase.in = pm[s.fFreq]; mBase.out = pFreq(mBase.in); }
         if (pm[s.vol] != mGain.in)   { mGain.in = pm[s.vol];   mGain.out = pLevel(mGain.in); }
         hz = mHz.out;
@@ -227,7 +230,7 @@ struct Voice {
         q = 0.7f + pUni(pm[s.fReso]) * 11.0f;
         envAmt = pBip(pm[s.fEnv]);
         ft = (FltType)(((int)(pm[s.fType] + 0.5f)) % FLT_N);
-        gain = mGain.out * vel;
+        gain = mGain.out * vel * uniGain;
         {   // Base-Width: Hochpass bei BASE, Tiefpass WIDTH Oktaven darueber
             static const int sB = paramSlot(paramFind("trk.bw.base")), sW = paramSlot(paramFind("trk.bw.width"));
             float bb = pm[sB], bw = pm[sW];
@@ -240,9 +243,11 @@ struct Voice {
                 if (true) { bwHpR = bwHp.coefOnly(bwHpR); bwLpR = bwLp.coefOnly(bwLpR); }
             }
         }
-        if (pm[s.pan] != cPanIn) {
-            cPanIn = pm[s.pan];
-            float a = 0.7853982f * (pBip(pm[s.pan]) + 1.0f);     // gleiche Leistung links wie rechts
+        float panNow = pm[s.pan] + uniPan;
+        if (uniPan != 0.0f) panNow = panNow < 0.0f ? 0.0f : panNow > 127.0f ? 127.0f : panNow;
+        if (panNow != cPanIn) {
+            cPanIn = panNow;
+            float a = 0.7853982f * (pBip(panNow) + 1.0f);     // gleiche Leistung links wie rechts
             panL = cosf(a); panR = sinf(a);
         }
     }
@@ -516,8 +521,10 @@ struct Engine : Sink {
 
     // Vorbereiten heisst: alles steht still. Sonst laeuft die Uhr nach einem Neuaufbau weiter,
     // ohne dass jemand sie gestartet hat.
+    float lastNote[NTRACKS] = {-1, -1, -1, -1, -1, -1, -1, -1};   // fuer GLIDE: die vorige Note je Spur
     void prepare(float rate) {
         warmTables();
+        for (float& n : lastNote) n = -1.0f;
         sr = rate; seq.sr = rate;
         seq.stop();
         patNext = -1; switchAt = -1; songArmed = false;
@@ -901,19 +908,29 @@ struct Engine : Sink {
         static const int sNt[3] = {paramSlot(paramFind("trk.nt2")), paramSlot(paramFind("trk.nt3")),
                                    paramSlot(paramFind("trk.nt4"))};
         const int mode = (int)(snap[sMode] + 0.5f);          // 0 POLY, 1 MONO, 2 LEGATO
+        static const int sGlide = paramSlot(paramFind("trk.glide")), sUni = paramSlot(paramFind("trk.uni"));
+        static const int sUniDet = paramSlot(paramFind("trk.uni.det")), sUniSpr = paramSlot(paramFind("trk.uni.spr"));
+        const int32_t glideLen = snap[sGlide] > 0.5f ? (int32_t)(pTime(snap[sGlide]) * sr) : 0;
+        const float prevNote = lastNote[e.track];
 
         // LEGATO: klingt die Spur noch, wird der Ton nur umgestimmt - die Huellkurve laeuft
-        // weiter, kein neuer Anschlag. Ein kurzes Gleiten verbindet die beiden Noten.
+        // weiter, kein neuer Anschlag. Gleiten verbindet die beiden Noten (GLIDE, sonst 30 ms).
+        // Alle noch gehaltenen Stimmen der Spur gleiten mit (Unisono); was schon ausklingt, endet.
         if (mode == 2) {
+            int first = -1;
             for (int k = 0; k < NVOICES; k++) {
                 Voice& w = v[k];
                 if (!w.used || w.preview || w.track != e.track || w.env.st == Env::REL) continue;
-                w.slide(sNote, w.pf[sNote], snap[sNote], (int32_t)(sr * 0.03f));
+                if (first < 0) first = k;
+                w.slide(sNote, w.pf[sNote], snap[sNote], glideLen > 0 ? glideLen : (int32_t)(sr * 0.03f));
                 w.left = e.len;
                 w.inf = e.len >= 2147483647;
                 w.step = e.step;
-                for (int k2 = k + 1; k2 < NVOICES; k2++)       // was sonst noch klingt, endet
-                    if (v[k2].used && !v[k2].preview && v[k2].track == e.track) v[k2].cut(sr);
+            }
+            if (first >= 0) {
+                for (int k2 = first + 1; k2 < NVOICES; k2++)    // was sonst noch klingt, endet
+                    if (v[k2].used && !v[k2].preview && v[k2].track == e.track && v[k2].env.st == Env::REL) v[k2].cut(sr);
+                lastNote[e.track] = snap[sNote];
                 return;
             }
         }
@@ -943,14 +960,30 @@ struct Engine : Sink {
             }
         if (noteOut)
             for (int c = 0; c < nNoten; c++) noteOut(noteUser, e.track, (int)(noten[c] + 0.5f), e.vel, e.at, e.len);
-        for (int c = 0; c < nNoten; c++) {
+        // UNISON: je Note mehrere Stimmen, gleichmaessig zwischen -DETUNE und +DETUNE verstimmt
+        // und zwischen -SPREAD und +SPREAD im Panorama; der Pegel sinkt mit 1/Wurzel(n).
+        int nUni = (int)(snap[sUni] + 0.5f);
+        nUni = nUni < 1 ? 1 : nUni > 8 ? 8 : nUni;
+        while (nUni > 1 && nUni * nNoten > 16) nUni--;          // hoechstens 16 Stimmen je Anschlag
+        const float detSemi = uniDetuneCents(snap[sUniDet]) / 100.0f;
+        const float spread = snap[sUniSpr] / 127.0f * 63.5f;
+        const float uniLevel = nUni > 1 ? 1.0f / sqrtf((float)nUni) : 1.0f;
+        bool noteSlideLock = false;
+        for (int li = 0; li < tr.s[e.step].nLock; li++)
+            if (tr.s[e.step].lock[li].slot == sNote && tr.s[e.step].lock[li].slide) noteSlideLock = true;
+        for (int c = 0; c < nNoten; c++)
+          for (int u = 0; u < nUni; u++) {
+            const float pos = nUni > 1 ? 2.0f * u / (nUni - 1) - 1.0f : 0.0f;
             snap[sNote] = noten[c];
             int i = pick();
             v[i].spb = sr * 60.0 / (tempoOf(pat) > 1 ? tempoOf(pat) : 120.0);
             v[i].t0 = e.at;
             v[i].modTime = modTimeFor(e.at);
             v[i].start(machineAt(mi), e.track, e.step, snap, e.vel / 127.0f, e.len, sr, clock++,
-                       lockMask, live[e.track], pool);
+                       lockMask, live[e.track], pool, pos * detSemi, pos * spread, uniLevel);
+            // GLIDE: von der vorigen Note der Spur zur neuen (Akkordnoten parallel)
+            if (glideLen > 0 && prevNote >= 0.0f && !noteSlideLock && prevNote != noten[0])
+                v[i].slide(sNote, prevNote + (noten[c] - noten[0]), noten[c], glideLen);
             for (int li = 0; li < tr.s[e.step].nLock; li++) {    // Slides: von dort, wo die Spur steht
                 const Lock& l = tr.s[e.step].lock[li];
                 if (!l.slide) continue;
@@ -964,8 +997,9 @@ struct Engine : Sink {
                 v[i].slide(l.slot, von, ziel, glide);
             }
             if (v[i].nRamp) v[i].ctl(sr, live[e.track]);
-        }
+          }
         snap[sNote] = noten[0];
+        lastNote[e.track] = noten[0];
     }
 
     // Was die Spuren gerade sagen - einmal je Block, nicht je Stimme. Darueber wirken

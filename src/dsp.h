@@ -18,6 +18,8 @@ inline float pLevel(float v) {
     float db = v <= 100.0f ? (v - 100.0f) * (60.0f / 99.0f) : (v - 100.0f) * (6.0f / 27.0f);
     return dbToLin(db);
 }
+// Unisono: DETUNE 0..127 -> groesste Verstimmung 0..50 Cent (die aeusseren Stimmen)
+inline float uniDetuneCents(float v) { return v * 50.0f / 127.0f; }
 inline float noteHz(float n) { return 440.0f * powf(2.0f, (n - 69.0f) / 12.0f); }
 
 // Winzige Werte kosten auf manchen Kernen sehr viel Zeit - sie werden hart auf null gesetzt.
