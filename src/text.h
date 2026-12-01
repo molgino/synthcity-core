@@ -168,8 +168,8 @@ inline void paramText(const ParamDef& d, float v, char* out, int n, int mach = -
             } else snprintf(out, n, "NATIVE");
             return;
         }
-        if (!strcmp(field, "bits")) {
-            if (value) snprintf(out, n, "%d bit", value);
+        if (!strcmp(field, "crush")) {
+            if (value) snprintf(out, n, "%d bit", 17 - value);
             else snprintf(out, n, "OFF");
             return;
         }

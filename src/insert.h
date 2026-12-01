@@ -165,7 +165,8 @@ struct StereoInsert {
         if (s.type == INS_CRUSH) {
             const float hz = p[INS_RATE] ? crushRate(p[INS_RATE]) : sr;
             s.rate = hz < sr ? hz / sr : 1.0f;
-            s.levels = p[INS_BITS] ? (float)(1u << (p[INS_BITS] - 1)) : 0.0f;
+            // BITS waechst nach rechts zur groberen Aufloesung: 1 = 16 Bit .. 16 = 1 Bit
+            s.levels = p[INS_BITS] ? (float)(1u << (16 - p[INS_BITS])) : 0.0f;
             s.drive = dbGain(p[INS_DRIVE]) - 1.0f;
             if (p[INS_PREFILTER] && hz < sr) s.pre = filterCoeff(0.4f * hz, sr);
             if (p[INS_TONE] < 20000 && p[INS_TONE] < sr * 0.49f)

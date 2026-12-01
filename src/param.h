@@ -48,7 +48,7 @@ enum InsertField {
     {id ".mix",       "MIX",        PS_TRACK, PK_NUM,    0, 100, 100, "%", 0}, \
     {id ".trim",      "OUTPUT",     PS_TRACK, PK_NUM,  -24,  24,   0, "dB", 0}, \
     {id ".rate",      "RATE",       PS_TRACK, PK_NUM,    0, 127,   0, "", 0}, \
-    {id ".bits",      "BITS",       PS_TRACK, PK_NUM,    0,  16,   0, "", 0}, \
+    {id ".crush",     "BITS",       PS_TRACK, PK_NUM,    0,  16,   0, "", 0}, /* 0 aus, 1 = 16 Bit .. 16 = 1 Bit */ \
     {id ".drive",     "DRIVE",      PS_TRACK, PK_NUM,    0,  30,   0, "dB", 0}, \
     {id ".tone",      "TONE",       PS_TRACK, PK_NUM,  500, 20000, 20000, "Hz", 0}, \
     {id ".prefilter", "PRE FILTER", PS_TRACK, PK_ONOFF,  0,   1,   1, "", 0}, \

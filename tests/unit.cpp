@@ -4,6 +4,7 @@
 #include "../src/queue.h"
 #include "../src/sample.h"
 #include "../src/preset.h"
+#include "../src/text.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <vector>
@@ -443,6 +444,32 @@ static void testPresets() {
           "Kit belegt fuer dasselbe Sample zwei Plaetze");
 }
 
+// BITS des Crushers zaehlt jetzt rueckwaerts (crush); alte Dateien mit ".bits" werden umgerechnet.
+static void testCrushMigration() {
+    curCase = "BITS-Richtung";
+    static int SL_CR = paramSlot(paramFind("trk.ins1.crush"));
+    static Project P; projectInit(P);
+    static Doc d; d.clear();
+    P.pat[0].used = 1; P.pat[0].t[0].p[SL_CR] = 13;
+    projectToDoc(P, d);
+    char k[DOC_KEY]; docKeyTrack(k, sizeof k, 0, 0, "trk.ins1.crush");
+    CHECK(d.get(k, -1) == 13, "neuer Name nicht geschrieben");
+    char old[DOC_KEY]; docKeyTrack(old, sizeof old, 0, 0, "trk.ins1.bits");
+    char old2[DOC_KEY]; docKeyTrack(old2, sizeof old2, 0, 1, "trk.ins1.bits");
+    char old3[DOC_KEY]; docKeyTrack(old3, sizeof old3, 0, 2, "trk.ins1.bits");
+    static Doc a; a.clear();
+    a.set("pat.0.used", 1); a.set(old, 4); a.set(old2, 1); a.set(old3, 16);
+    static Project Q; projectFromDoc(a, Q);
+    CHECK(Q.pat[0].t[0].p[SL_CR] == 13, "4 Bit wird nicht 13 (%d)", Q.pat[0].t[0].p[SL_CR]);
+    CHECK(Q.pat[0].t[1].p[SL_CR] == 16, "1 Bit wird nicht 16");
+    CHECK(Q.pat[0].t[2].p[SL_CR] == 1, "16 Bit wird nicht 1");
+    CHECK(Q.pat[0].t[3].p[SL_CR] == 0, "ohne Angabe nicht AUS");
+    char tx[32]; paramText(PARAMS[paramFind("trk.ins1.crush")], 13, tx, sizeof tx);
+    CHECK(!strcmp(tx, "4 bit"), "Anzeige: %s", tx);
+    paramText(PARAMS[paramFind("trk.ins1.crush")], 1, tx, sizeof tx);
+    CHECK(!strcmp(tx, "16 bit"), "Anzeige nach dem ersten Schritt: %s", tx);
+}
+
 // Tonart: einrasten und stufenweise gehen.
 static void testScale() {
     curCase = "Tonart";
@@ -486,6 +513,7 @@ int main() {
     testScenes();
     testSampleDoc();
     testPresets();
+    testCrushMigration();
     testScale();
     testQueue();
     printf("%s: %d Pruefungen ok, %d Fehler\n", fail ? "FEHLGESCHLAGEN" : "OK", pass, fail);

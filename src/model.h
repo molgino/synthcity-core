@@ -197,6 +197,23 @@ inline int trackDocDefault(int param) {
     return param == sustain ? 0 : PARAMS[param].def;
 }
 
+// Werte, die umbenannt wurden, weil sich ihre Bedeutung geaendert hat: aeltere Dateien werden
+// beim Lesen umgerechnet. BITS des Crushers zaehlte die Bits (1 = 1 Bit, am lautesten, gleich
+// nach AUS); jetzt "crush": 0 aus, 1 = 16 Bit .. 16 = 1 Bit - nach rechts wird es grober.
+inline int docTrackValue(const Doc& d, const char* key, int def) {
+    if (d.has(key)) return d.get(key, def);
+    const size_t n = strlen(key);
+    if (n > 6 && !strcmp(key + n - 6, ".crush")) {
+        char old[DOC_KEY];
+        snprintf(old, sizeof old, "%.*s.bits", (int)(n - 6), key);
+        if (d.has(old)) {
+            int b = d.get(old, 0);
+            return b <= 0 ? 0 : 17 - (b > 16 ? 16 : b);
+        }
+    }
+    return def;
+}
+
 // --- Dokument schreiben ---------------------------------------------------------------------
 // Geschrieben wird nur, was vom Standard abweicht: die Datei bleibt klein und lesbar, und ein
 // Parameter, den es spaeter nicht mehr gibt, stoert niemanden.
@@ -350,7 +367,7 @@ inline void projectFromDoc(const Doc& d, Project& P) {
             for (int i = 0; i < NPARAMS; i++) {
                 if (PARAMS[i].scope != PS_TRACK) continue;
                 docKeyTrack(k, sizeof k, pi, t, PARAMS[i].id);
-                int v = d.get(k, trackDocDefault(i));
+                int v = docTrackValue(d, k, trackDocDefault(i));
                 static const int tempo = paramFind("trk.sample.bpm"), machine = paramSlot(paramFind("trk.machine"));
                 if (i == tempo && !d.has(k) && tr.p[machine] != MACHINE_SAMPLE && tr.p[machine] != MACHINE_LEGACY_CHOP)
                     v = SAMPLE_BPM_AUTO;

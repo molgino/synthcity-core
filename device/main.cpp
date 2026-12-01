@@ -4104,11 +4104,11 @@ static int selfTest(const char* shotDir) {
     int type = pIndex("trk.ins1.type");
     CHECK(curParam() == type && gNRows == 4, "INS shows both insert slots with their types");
     tap(BT_X);
-    CHECK(scGet(0, slotOf(type)) == INS_CRUSH && scInsertVisible(0, pIndex("trk.ins1.bits"))
+    CHECK(scGet(0, slotOf(type)) == INS_CRUSH && scInsertVisible(0, pIndex("trk.ins1.crush"))
           && !scInsertVisible(0, pIndex("trk.ins1.threshold")), "INS: crusher controls appear");
     tap(BT_X);
     CHECK(scGet(0, slotOf(type)) == INS_COMPRESS && scInsertVisible(0, pIndex("trk.ins1.source"))
-          && !scInsertVisible(0, pIndex("trk.ins1.bits")), "INS: compressor and sidechain controls appear");
+          && !scInsertVisible(0, pIndex("trk.ins1.crush")), "INS: compressor and sidechain controls appear");
     tap(BT_X);
     CHECK(scGet(0, slotOf(type)) == INS_CHORUS && scInsertVisible(0, pIndex("trk.ins1.ch.width"))
           && !scInsertVisible(0, pIndex("trk.ins1.threshold")), "INS: chorus controls appear");

@@ -1587,7 +1587,7 @@ int main() {
             auto* first = e.P.pat[0].t[0].p + insertParamSlot(0);
             first[INS_TYPE] = INS_CRUSH;
             first[INS_RATE] = 1;
-            first[INS_BITS] = 4;
+            first[INS_BITS] = 13;                       // 4 Bit (13 = 17 - 4)
             first[INS_DRIVE] = 9;
             first[INS_PREFILTER] = 0;
         };
