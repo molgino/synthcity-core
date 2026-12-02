@@ -470,6 +470,26 @@ static void testCrushMigration() {
     CHECK(!strcmp(tx, "16 bit"), "Anzeige nach dem ersten Schritt: %s", tx);
 }
 
+// Spurlaenge und Notenlaenge LEN teilten sich frueher einen Schluessel im Dokument
+static void testLenKey() {
+    curCase = "Spurlaenge vs. LEN";
+    static int SL_LEN = paramSlot(paramFind("trk.len"));
+    static Project P; projectInit(P);
+    P.pat[0].used = 1;
+    P.pat[0].t[4].len = 16; P.pat[0].t[4].p[SL_LEN] = 49;      // nur LEN geaendert
+    P.pat[0].t[2].len = 32;                                      // nur die Spurlaenge
+    P.pat[0].t[3].len = 7;  P.pat[0].t[3].p[SL_LEN] = 90;      // beides
+    static Doc d; d.clear(); projectToDoc(P, d);
+    static Project Q; projectFromDoc(d, Q);
+    CHECK(Q.pat[0].t[4].len == 16 && Q.pat[0].t[4].p[SL_LEN] == 49, "LEN 49 macht die Spur %d Steps lang", Q.pat[0].t[4].len);
+    CHECK(Q.pat[0].t[2].len == 32 && Q.pat[0].t[2].p[SL_LEN] == 12, "Spurlaenge 32 veraendert LEN (%d)", Q.pat[0].t[2].p[SL_LEN]);
+    CHECK(Q.pat[0].t[3].len == 7 && Q.pat[0].t[3].p[SL_LEN] == 90, "beides geaendert: nicht beides zurueck");
+    // Alte Datei (ohne fmt.steps): die Spurlaenge steht unter ".len" wie bisher
+    static Doc a; a.clear(); a.set("pat.0.used", 1); a.set("pat.0.trk.2.len", 32);
+    static Project R; projectFromDoc(a, R);
+    CHECK(R.pat[0].t[2].len == 32, "alte Datei: Spurlaenge nicht gelesen");
+}
+
 // Tonart: einrasten und stufenweise gehen.
 static void testScale() {
     curCase = "Tonart";
@@ -514,6 +534,7 @@ int main() {
     testSampleDoc();
     testPresets();
     testCrushMigration();
+    testLenKey();
     testScale();
     testQueue();
     printf("%s: %d Pruefungen ok, %d Fehler\n", fail ? "FEHLGESCHLAGEN" : "OK", pass, fail);
