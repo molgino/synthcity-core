@@ -998,7 +998,7 @@ static void buildRows() {
     for (int pass = 0; pass < passes; pass++) for (int i = 0; i < NPARAMS && gNRows < 94; i++) {
         const ParamDef& d = PARAMS[i];
         if (d.scope != PS_TRACK || tabOf(d) != U.tab) continue;
-        if (!sourceParamVisible(d.id, machine)) continue;
+        if (U.sel < FXT ? !scSourceShown(U.sel, i) : !sourceParamVisible(d.id, machine)) continue;
         if (i == P_SMP || i == P_SAMPLE_MODE || (i == P_MACHINE && smp)) continue;
         if (isExtendedVoiceParam(i) && strncmp(d.id, "trk.sample.", 11)) {
             int h = HDR_FLT_ENV;
@@ -1037,10 +1037,10 @@ static const char* hdrName(int h) {
     case HDR_LIMITER: return "MASTER LIMITER / A-B";
     case HDR_OSC1: return "OSCILLATOR 1";
     case HDR_OSC2: return "OSCILLATOR 2";
-    case HDR_OP_C: return "OPERATOR C";
-    case HDR_OP_A: return "OPERATOR A";
-    case HDR_OP_B1: return "OPERATOR B1";
-    case HDR_OP_B2: return "OPERATOR B2";
+    case HDR_OP_C: return "OPERATOR 1";
+    case HDR_OP_A: return "OPERATOR 2";
+    case HDR_OP_B1: return "OPERATOR 3";
+    case HDR_OP_B2: return "OPERATOR 4";
     case HDR_FLT_ENV: return "FILTER ENVELOPE";
     case HDR_FX_LFO1: return "FX LFO 1";
     case HDR_FX_LFO2: return "FX LFO 2";
@@ -1090,7 +1090,10 @@ static bool lockable(int p) {
     if (U.sel == FXT) return fxLockable(p);
     return (PARAMS[p].flags & PF_LOCK) != 0;
 }
-static int baseValue(int p) { return PARAMS[p].scope == PS_GLOBAL ? scGet(-1, slotOf(p)) : scGet(U.sel, slotOf(p)); }
+static int baseValue(int p) {
+    if (PARAMS[p].scope == PS_GLOBAL) return scGet(-1, slotOf(p));
+    return scSourceValue(U.sel, p, scGet(U.sel, slotOf(p)));   // FM: echtes Verhaeltnis statt LINKED
+}
 static int sceneValue(int p) {   // -32768 = die Scene laesst den Regler in Ruhe
     if (U.scene < 0 || U.sel >= FXT || PARAMS[p].scope != PS_TRACK || isInsertParam(p)) return -32768;
     return scSceneGet(U.scene, U.sel, slotOf(p));
@@ -2371,7 +2374,8 @@ static void handleLibrary() {
     if (IN.pressed(BT_LEFT) || IN.pressed(BT_RIGHT) || IN.pressed(BT_L1) || IN.pressed(BT_R1)) { U.libKind ^= 1; U.libSel = 0; }
     static int scannedKind = -1; static uint32_t scannedAt = 0;
     if (scannedKind != U.libKind || U.now - scannedAt > 2000) { NoLock nl; scanLibrary(U.libKind); scannedKind = U.libKind; scannedAt = U.now; }
-    const int rows = gNLib + 1;                          // Zeile 0: aktuellen Klang/Kit sichern
+    // Zeile 0: aktuellen Klang/Kit sichern, dann die eigenen, dann die Werksklaenge/-Kits
+    const int rows = gNLib + 1 + scFactoryCount(U.libKind);
     if (IN.repeat(BT_UP, U.now)) U.libSel = (U.libSel + rows - 1) % rows;
     if (IN.repeat(BT_DOWN, U.now)) U.libSel = (U.libSel + 1) % rows;
     U.libSel = clampi(U.libSel, 0, rows - 1);
@@ -2385,6 +2389,17 @@ static void handleLibrary() {
         openKeys(U.libKind ? KM_KIT : KM_SOUND, start);
         return;
     }
+    if (U.libSel > gNLib) {
+        const int f = U.libSel - 1 - gNLib;
+        if (!U.libKind && U.sel >= FXT) { toast("Select an audio track first"); return; }
+        exitStepLock();
+        if (!scFactoryLoad(U.libKind, f, U.sel)) { toast("Could not load"); return; }
+        touched();
+        if (U.libKind) toast("Kit %s loaded into P%02d", scFactoryName(1, f), scPattern() + 1);
+        else toast("Sound %s loaded on track %d", scFactoryName(0, f), U.sel + 1);
+        U.modal = M_NONE;
+        return;
+    }
     if (libLoad(U.libKind, gLib[U.libSel - 1])) U.modal = M_NONE;
 }
 static void drawLibrary() {
@@ -2395,16 +2410,20 @@ static void drawLibrary() {
     else snprintf(t, sizeof t, "SOUNDS  -  select an audio track");
     box(x, y, w, h, t);
     text(x + 14, y + 30, U.libKind ? "SOUNDS  [KITS]" : "[SOUNDS]  KITS", C_DIM);
-    const int rows = gNLib + 1;
+    const int rows = gNLib + 1 + scFactoryCount(U.libKind);
     int first = U.libSel - visible / 2; if (first > rows - visible) first = rows - visible; if (first < 0) first = 0;
     for (int i = first; i < rows && i < first + visible; i++) {
         int ry = y + 52 + (i - first) * rowH;
         bool sel = i == U.libSel;
         if (sel) fill(x + 4, ry - 1, w - 8, rowH - 1, C_LINE);
         if (i == 0) text(x + 14, ry, U.libKind ? "+ Save this pattern's kit..." : "+ Save this track's sound...", sel ? C_TXT : C_PLAY);
-        else text(x + 14, ry, gLib[i - 1], sel ? C_TXT : C_DIM, 46);
+        else if (i <= gNLib) text(x + 14, ry, gLib[i - 1], sel ? C_TXT : C_DIM, 46);
+        else {                                           // Werksklang: Art links, Name daneben
+            const int f = i - 1 - gNLib;
+            text(x + 14, ry, U.libKind ? "KIT" : scFactoryCat(f), sel ? C_PLAY : C_FAINT, 6);
+            text(x + 70, ry, scFactoryName(U.libKind, f), sel ? C_TXT : C_DIM, 40);
+        }
     }
-    if (!gNLib) text(x + 14, y + 52 + 2 * rowH, U.libKind ? "No kits saved yet" : "No sounds saved yet", C_FAINT);
 }
 
 static void handlePatterns() {
@@ -4247,7 +4266,19 @@ static int selfTest(const char* shotDir) {
         k = -1; for (int i = 0; i < gNLib; i++) if (!strcmp(gLib[i], "zz kit")) k = i;
         U.libSel = k + 1; tap(BT_A);
         CHECK(k >= 0 && scGet(0, fs) == 21 && scGet(3, fs) == 21, "Loading the kit restores all tracks");
+        // Werks-Kit: steht hinter den eigenen Kits und legt alle acht Spuren an
+        tap(BT_SELECT); U.menuSel = MI_LIBRARY; tap(BT_A);
+        CHECK(U.libKind == 1 && scFactoryCount(1) >= 4, "Factory kits are listed");
+        U.libSel = gNLib + 1; tap(BT_A);
+        CHECK(U.modal == M_NONE && scTrackMachine(0) == 2, "Loading a factory kit puts a drum on track 1");
         tap(BT_SELECT); U.menuSel = MI_LIBRARY; tap(BT_A); tap(BT_LEFT); tap(BT_B);
+        // Werksklang: POLY-Sinus auf Spur 4
+        U.sel = 3;
+        int sine = -1; for (int i = 0; i < scFactoryCount(0); i++) if (!strcmp(scFactoryName(0, i), "Sine Bass")) sine = i;
+        tap(BT_SELECT); U.menuSel = MI_LIBRARY; tap(BT_A);
+        U.libSel = gNLib + 1 + sine; tap(BT_A);
+        CHECK(sine >= 0 && U.modal == M_NONE && scTrackMachine(3) == 0
+              && scGet(3, slotOf(pIndex("trk.poly1.wave"))) == 3, "A factory sound loads onto the selected track");
         remove(sp); libPath(1, "zz kit", sp, sizeof sp); remove(sp);
         U.sel = 0;
     }

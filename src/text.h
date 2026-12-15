@@ -187,11 +187,11 @@ inline void paramText(const ParamDef& d, float v, char* out, int n, int mach = -
     if (!strncmp(d.id, "trk.poly", 8)) {
         const char* f = modField(d.id);
         if (!strcmp(f, "wave")) {
-            static const char* names[] = {"SHARED MORPH", "SAW", "PULSE", "SINE"};
+            static const char* names[] = {"SAW+PULSE", "SAW", "PULSE", "SINE"};
             int i = (int)v;
             snprintf(out, n, "%s", names[i >= 0 && i < 4 ? i : 0]); return;
         }
-        if (!strcmp(f, "pw") && !v) { snprintf(out, n, "SHARED"); return; }
+        if (!strcmp(f, "pw") && !v) { snprintf(out, n, "AUTO"); return; }
     }
     if (!strncmp(d.id, "trk.fm", 6)) {
         const char* f = modField(d.id);

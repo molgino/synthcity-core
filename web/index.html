@@ -328,6 +328,8 @@ textarea {
 }
 .hint { font-size: 11px; color: var(--dim); line-height: 1.5; }
 .hint, .hint * { margin: 0; }
+.libHead { margin: 10px 0 4px; }
+.libHead:first-child { margin-top: 0; }
 .setdlg { gap: 12px; }
 .sethead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .settitle { font-weight: 700; letter-spacing: .18em; font-size: 16px; margin-top: 4px; }
@@ -1211,10 +1213,16 @@ function buildParams() {
   tabs.hidden = fxSpur;
   const order = ['lfo1', 'lfo2', 'menv'];
   const modOrder = p => order.indexOf(p.id.split('.')[1]);
-  const source = P.filter(p => /^trk\.(machine$|smp$|sample\.|src\.)/.test(p.id));
+  // Die Quelle steht zusammen: Engine, dann bei POLY zuerst die Oszillatoren und danach der
+  // Charakter (DETUNE, SUB, NOISE ...), bei FM zuerst ALGO & Co. und danach die Operatoren.
+  const source = P.filter(p => /^trk\.(machine$|smp$|sample\.|src\.|poly[12]\.|fm[1-4]\.)/.test(p.id));
   const primary = ['trk.machine', 'trk.smp', 'trk.sample.mode', 'trk.src.a', 'trk.src.b', 'trk.src.c',
                    'trk.sample.slice', 'trk.sample.follow', 'trk.src.d', 'trk.src.e', 'trk.src.f', SAMPLE_BPM_ID];
-  const sourceOrder = p => primary.includes(p.id) ? primary.indexOf(p.id) : primary.length;
+  const oszZuerst = sel < FXT && machOf(sel) === 0;
+  const sourceOrder = p => p.id === 'trk.machine' ? -1
+    : /^trk\.poly/.test(p.id) ? (oszZuerst ? 0 : 500) + p.i / 1000
+    : /^trk\.fm/.test(p.id) ? 500 + p.i / 1000
+    : (primary.includes(p.id) ? primary.indexOf(p.id) : primary.length) + (oszZuerst ? 100 : 0);
   source.sort((a, b) => sourceOrder(a) - sourceOrder(b));
   const params = P.filter(p => modOrder(p) < 0)
     .flatMap(p => p.id === 'trk.machine' ? source : source.includes(p) ? [] : [p])
@@ -1249,13 +1257,20 @@ function buildParams() {
       h.textContent = {lfo1: 'LFO 1', lfo2: 'LFO 2', menv: 'MOD ENVELOPE'}[key];
       box.appendChild(h);
     }
+    if (key === 'src' && /^poly/.test(modKopf)) {      // nach den Oszillatoren: der Charakter
+      modKopf = 'src';
+      const h = document.createElement('div');
+      h.className = 'grp lbl'; h.dataset.g = g; h.dataset.source = p.i;
+      h.textContent = 'CHARACTER';
+      box.appendChild(h);
+    }
     if (/^(poly[12]|fm[1-4])$/.test(key) && key !== modKopf) {
       modKopf = key;
       const h = document.createElement('div');
       h.className = 'grp lbl';
       h.dataset.g = g;
       h.dataset.source = p.i;
-      h.textContent = key.startsWith('poly') ? 'OSCILLATOR ' + key[4] : 'OPERATOR ' + ['C', 'A', 'B1', 'B2'][+key[2] - 1];
+      h.textContent = key.startsWith('poly') ? 'OSCILLATOR ' + key[4] : 'OPERATOR ' + key[2];
       box.appendChild(h);
     }
     if (g === 'Inserts' && key !== insertHead) {
@@ -1342,8 +1357,8 @@ function zeigeGruppe() {
   for (const e of box.querySelectorAll('[data-g]'))
     if (!e.classList.contains('ptab'))
       e.hidden = e.dataset.g !== welche || (e.dataset.id === 'trk.smp' && !mitSample)
-                 || ((e.dataset.source ?? e.dataset.p) !== undefined && X.scSourceVisible
-                     && !X.scSourceVisible(+(e.dataset.source ?? e.dataset.p), machOf(sel)))
+                 || ((e.dataset.source ?? e.dataset.p) !== undefined && sel < FXT && X.scSourceShown
+                     && !X.scSourceShown(sel, +(e.dataset.source ?? e.dataset.p)))
                  || (e.dataset.g === 'Inserts' && e.dataset.p !== undefined && !X.scInsertVisible(sel, +e.dataset.p))
                  || (/^trk\.src\.[a-h]$/.test(e.dataset.id || '') && !rowName(P[+e.dataset.p]));
   for (const t of box.querySelectorAll('.ptab')) t.classList.toggle('cur', t.dataset.g === grpSel);
@@ -1362,11 +1377,14 @@ const valueOf = p => {
     if (sv !== -32768) return {v: sv, locked: false, scene: true};
     return {v: X.scGet(sel, p.slot), locked: false, scene: false};
   }
+  // FM: Verhaeltnis 0 / Pegel -1 heisst "folgt den Machine-Reglern" - gezeigt (und von dort
+  // aus geaendert) wird der Wert, der wirklich klingt.
+  const echt = v => /^trk\.fm[1-4]\./.test(p.id) && X.scSourceValue ? X.scSourceValue(sel, p.i, v) : v;
   if (lockStep >= 0) {
     const l = X.scLockGet(sel, lockStep, p.slot);
-    if (l !== -32768) return {v: l, locked: true};
+    if (l !== -32768) return {v: echt(l), locked: true};
   }
-  return {v: X.scGet(sel, p.slot), locked: false};
+  return {v: echt(X.scGet(sel, p.slot)), locked: false};
 };
 function writeValue(p, v) {
   v = Math.max(p.lo, Math.min(p.hi, Math.round(v)));
@@ -1385,6 +1403,8 @@ function writeValue(p, v) {
     if (!X.scStepGet(sel, lockStep)) cmd('scStepSet', sel, lockStep, 2);  // trigless: nur Werte
     cmd('scLockSet', sel, lockStep, p.slot, v, 0);
   } else cmd('scSet', sel, p.slot, v);
+  // Wellenform, Pulsbreite und Operator-Huellkurve entscheiden, welche Regler zu sehen sind.
+  if (/^trk\.(poly[12]\.(wave|pw)|fm[1-4]\.env|src\.[cd])$/.test(p.id)) zeigeGruppe();
 }
 // Werte mit Bedeutung (Engine, Filtertyp, Bedingung) kommen als Liste - eine Zahl,
 // die man nachschlagen muss, waere keine Anzeige.
@@ -2728,7 +2748,7 @@ function zweiTipps(id, text, tun) {
     el('set').close();
   };
 }
-zweiTipps('setEmpty', 'NEW EMPTY PROJECT', () => { loadDoc('fmt.steps = 1\n'); saveInfo('New empty project.'); });
+zweiTipps('setEmpty', 'NEW EMPTY PROJECT', () => { X.scNew(); loadDoc(str(X.scSave())); saveInfo('New empty project.'); });
 zweiTipps('setDemo', 'LOAD DEMO', () => { X.scDemo(); loadDoc(str(X.scSave())); saveInfo('Demo loaded.'); });
 
 // --- Projekt speichert sich selbst ----------------------------------------------------------
@@ -3137,6 +3157,22 @@ function libPaint() {
                                    : sel < FXT ? 'Sounds - track ' + (sel + 1) : 'Sounds - select an audio track';
   const list = el('libList');
   list.innerHTML = '';
+  const kopf = t => { const h = document.createElement('div'); h.className = 'libHead lbl'; h.textContent = t; list.appendChild(h); };
+  // Werksklaenge zuerst, nach Art geordnet - ein Tipp legt sie auf die Spur (Rueckgaengig geht).
+  const fk = kit ? 1 : 0, fn = X.scFactoryCount ? X.scFactoryCount(fk) : 0;
+  let cat = null;
+  for (let i = 0; i < fn; i++) {
+    const c = kit ? 'FACTORY KITS' : 'FACTORY \u00b7 ' + str(X.scFactoryCat(i));
+    if (c !== cat) { cat = c; kopf(c); }
+    const row = document.createElement('div'); row.className = 'libRow factory';
+    const load = document.createElement('button');
+    load.innerHTML = '<span class="n"></span>'; load.firstChild.textContent = str(X.scFactoryName(fk, i));
+    load.dataset.factory = i;
+    load.onclick = () => libFactory(i);
+    row.append(load);
+    list.appendChild(row);
+  }
+  kopf(kit ? 'YOUR KITS' : 'YOUR SOUNDS');
   const names = Object.keys(libAll()[lib.kind]).sort((a, b) => a.localeCompare(b, undefined, {sensitivity: 'base'}));
   if (!names.length) {
     const d = document.createElement('div'); d.className = 'hint';
@@ -3197,6 +3233,16 @@ async function libLoad(n) {
     if (fehlt) msg += ' Sample not in the browser yet - load it under SMP.';
   }
   saveInfo(msg);
+  el('lib').close();
+}
+function libFactory(i) {
+  const kit = lib.kind === 'kit';
+  if (!kit && sel >= FXT) { libHint('Select an audio track first.'); return; }
+  histPoll(true);
+  if (!cmd('scFactoryLoad', kit ? 1 : 0, i, sel)) { libHint('Could not load.'); return; }
+  buildRail(); buildPads(); buildParams();
+  const n = str(X.scFactoryName(kit ? 1 : 0, i));
+  saveInfo(kit ? 'Kit ' + n + ' loaded into pattern ' + (X.scPattern() + 1) + '.' : 'Sound ' + n + ' loaded on track ' + (sel + 1) + '.');
   el('lib').close();
 }
 el('libBtn').onclick = libOpen;

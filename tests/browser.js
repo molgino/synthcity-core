@@ -191,8 +191,9 @@ async function R(p, id) {
   chk((await a.locator('.nm').textContent()).includes('RATIO'), 'der Regler heisst nicht wie die Machine');
   chk((await a.locator('.v').textContent()).includes(':'), 'FM zeigt kein Verhaeltnis');
   chk(await p.evaluate(() => document.querySelector('.row[data-id="trk.smp"]').hidden), 'bei FM steht SAMPLE noch da');
-  // FM hat acht Regler (4 Operatoren): ALGO steht da und nennt den Algorithmus
-  chk(await p.evaluate(() => [...document.querySelectorAll('.row')].filter(r => !r.hidden && /^trk\.src\./.test(r.dataset.id)).length) === 8, 'FM zeigt nicht acht Regler');
+  // FM: ALGO, DETUNE, FEEDBACK und MOD DECAY als Machine-Regler - Verhaeltnis und Pegel stehen
+  // je Operator (die doppelten RATIO/LEVEL-Regler sind ausgeblendet)
+  chk(await p.evaluate(() => [...document.querySelectorAll('.row')].filter(r => !r.hidden && /^trk\.src\./.test(r.dataset.id)).length) === 4, 'FM zeigt nicht vier Machine-Regler');
   chk((await p.locator('.row[data-id="trk.src.c"] .nm').textContent()).startsWith('ALGO'), 'der dritte FM-Regler heisst nicht ALGO');
   await (await R(p, 'trk.machine')).tap(); await p.waitForTimeout(300);
   await p.locator('#pickList button', {hasText: 'SAMPLE'}).tap(); await p.waitForTimeout(300);
@@ -815,6 +816,36 @@ async function R(p, id) {
     chk(await bpm() === vorher, 'NEU bringt die Demo nicht zurueck');
     await p.reload(); await p.waitForTimeout(1800);
     chk(await bpm() === vorher, 'nach NEU und Neuladen ist das alte Projekt wieder da');
+  }
+
+  grp('POLY, FM und Werksklaenge');
+  {
+    const D = () => p.evaluate(() => window.synthcityDoc());
+    if ((await p.locator('#play').textContent()).trim() === 'STOP') await p.locator('#play').click();
+    const sichtbar = () => p.evaluate(() => [...document.querySelectorAll('#params .row')].filter(r => !r.hidden && r.offsetParent).map(r => r.dataset.id + '=' + r.querySelector('.v').textContent));
+    await p.locator('.trk').nth(6).locator('.nm').tap(); await p.waitForTimeout(150);
+    await p.locator('.ptab', {hasText: 'SRC'}).tap(); await p.waitForTimeout(150);
+    await p.locator('.row[data-id="trk.machine"]').tap(); await p.waitForTimeout(200);
+    await p.locator('#pick button', {hasText: /^POLY$/}).first().tap(); await p.waitForTimeout(250);
+    let r = await sichtbar();
+    chk(r.includes('trk.poly1.wave=SINE') && r.includes('trk.poly2.level=0 %'), 'POLY beginnt nicht mit einem Sinus: ' + r.slice(0, 6).join(', '));
+    chk(!r.some(x => /^trk\.src\.[bcd]=/.test(x)), 'POLY zeigt noch die doppelten Regler SHAPE/PW/OSC2');
+    chk(r.indexOf('trk.poly1.wave=SINE') < r.findIndex(x => x.startsWith('trk.src.a=')), 'die Oszillatoren stehen nicht vor DETUNE');
+    await p.locator('.row[data-id="trk.machine"]').tap(); await p.waitForTimeout(200);
+    await p.locator('#pick button', {hasText: /^FM$/}).first().tap(); await p.waitForTimeout(250);
+    r = await sichtbar();
+    chk(!r.some(x => /LINKED/.test(x)), 'FM zeigt noch LINKED: ' + r.filter(x => /LINKED/.test(x)).join(', '));
+    chk(!r.some(x => /^trk\.src\.[abef]=/.test(x)) && r.some(x => x.startsWith('trk.fm2.ratio=')), 'FM zeigt die alten RATIO/LEVEL-Regler statt der Operatoren');
+    chk(!r.some(x => x.startsWith('trk.fm2.atk=')), 'FM zeigt die Operator-Huellkurve, obwohl ENV aus ist');
+    // Werksklang auf diese Spur, Werks-Kit auf alle
+    await p.locator('#setBtn').tap(); await p.waitForTimeout(150);
+    await p.locator('#setLib').tap(); await p.waitForTimeout(200);
+    if (await p.locator('#libKit').evaluate(b => b.classList.contains('cur'))) { await p.locator('#libSnd').tap(); await p.waitForTimeout(150); }
+    chk(await p.locator('#libList [data-factory]').count() >= 20, 'die Werksklaenge fehlen in der Liste');
+    await p.locator('#libList button', {hasText: /^Acid$/}).tap(); await p.waitForTimeout(250);
+    chk(/^pat\.0\.trk\.6\.flt\.reso = 104$/m.test(await D()), 'der Werksklang Acid liegt nicht auf Spur 7');
+    await p.locator('#undoBtn').tap(); await p.waitForTimeout(300);
+    chk(!/^pat\.0\.trk\.6\.flt\.reso = 104$/m.test(await D()), 'Rueckgaengig nimmt den Werksklang nicht zurueck');
   }
 
   grp('Einstellungen');
