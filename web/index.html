@@ -146,6 +146,13 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
   background: var(--lock);
 }
 .pad.held { outline: 2px solid var(--lock); outline-offset: 2px; }
+/* Ein Wisch ueber die Pads malt Steps - der Browser darf ihn nicht als Scrollen nehmen. */
+#pads, #pads .pad { touch-action: none; }
+.pad:active { filter: brightness(1.2); }
+/* Halten: ein Rahmen in Lock-Farbe laeuft in 350 ms voll - dann ist der Lock-Modus da. */
+.pad::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  border: 2px solid var(--lock); opacity: 0; transform: scale(.55); }
+.pad.pressing::after { opacity: 1; transform: scale(1); transition: transform .35s linear, opacity .2s linear; }
 .pad.insel { outline: 2px solid var(--amber); outline-offset: 2px; }
 .trk.insel { box-shadow: inset -3px 0 0 var(--amber); }
 .selbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; margin-bottom: 8px; border-radius: 6px;
@@ -1203,6 +1210,82 @@ function patMenu(i) {
   el('pick').showModal();
 }
 
+// --- Steps per Finger ---------------------------------------------------------------------
+// Eine Stelle fuer alle Pads (Delegation am Raster), damit ein Wisch ueber mehrere Pads geht:
+//  - tippen: Trig an/aus (wie bisher, beim Abheben)
+//  - halten (350 ms): Lock-Modus - ein Rahmen laeuft voll, damit man sieht, dass es kommt
+//  - ueber andere Pads wischen: "malen" - alle bekommen den Zustand, den das erste durch den
+//    Tipp bekommen haette (an oder aus); ein Strich ist ein Rueckgaengig-Schritt
+const padTouch = {id: null, s0: -1, timer: null, moved: false, x0: 0, y0: 0, paint: -1, done: null};
+function padAt(x, y) {
+  const t = document.elementFromPoint(x, y);
+  const p = t && t.closest && t.closest('#pads .pad');
+  return p ? +p.dataset.s : -1;
+}
+function buzz(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
+function padPaint(s) {
+  if (padTouch.done.has(s) || s >= X.scTrackLen(sel)) return;
+  padTouch.done.add(s);
+  const war = X.scStepGet(sel, s);
+  if (padTouch.paint === 1 && war !== 1) cmd('scStepSet', sel, s, 1);
+  if (padTouch.paint === 0 && war === 1) { cmd('scStepSet', sel, s, 0); clearLocks(s); }
+  buzz(6);
+}
+function padPressEnd() {
+  clearTimeout(padTouch.timer); padTouch.timer = null;
+  for (const p of document.querySelectorAll('#pads .pad.pressing')) p.classList.remove('pressing');
+}
+function padsInit() {
+  const g = el('pads');
+  g.addEventListener('pointerdown', e => {
+    const p = e.target.closest && e.target.closest('.pad');
+    if (!p || padTouch.id !== null) return;
+    const s = +p.dataset.s;
+    Object.assign(padTouch, {id: e.pointerId, s0: s, moved: false, x0: e.clientX, y0: e.clientY, paint: -1, done: new Set()});
+    try { g.setPointerCapture(e.pointerId); } catch (err) {}
+    selx.shift = !!e.shiftKey;
+    if (selx.on || selx.shift) return;                     // im Auswahlmodus kein Halten, kein Malen
+    p.classList.add('pressing');
+    padTouch.timer = setTimeout(() => {
+      padTouch.timer = null; p.classList.remove('pressing'); buzz(15); openLock(s);
+    }, 350);
+  }, {passive: true});
+  g.addEventListener('pointermove', e => {
+    if (e.pointerId !== padTouch.id) return;
+    if (!padTouch.moved && Math.hypot(e.clientX - padTouch.x0, e.clientY - padTouch.y0) > 10) padTouch.moved = true;
+    if (!padTouch.moved || selx.on || selx.shift || lockStep >= 0 || sel === FXT) return;
+    const s = padAt(e.clientX, e.clientY);
+    if (padTouch.paint < 0) {
+      // Malen beginnt erst, wenn der Finger ein ANDERES Pad erreicht - ein Zittern auf dem
+      // ersten bleibt ein (abgebrochener) Tipp.
+      if (s < 0 || s === padTouch.s0 || padTouch.timer === null) return;
+      padPressEnd();
+      padTouch.paint = X.scStepGet(sel, padTouch.s0) === 1 ? 0 : 1;
+      padPaint(padTouch.s0);
+    }
+    if (s >= 0) padPaint(s);
+  }, {passive: true});
+  const ende = e => {
+    if (e.pointerId !== padTouch.id) return;
+    padTouch.id = null;
+    const s = padTouch.s0, offen = padTouch.timer !== null;
+    padPressEnd();
+    if (padTouch.paint >= 0) { padTouch.paint = -1; return; }   // gemalt: fertig
+    if (e.type === 'pointercancel' || padTouch.moved) return;
+    if (selx.on || selx.shift) { selTap(s, selx.shift); selx.shift = false; return; }
+    if (!offen) return;                                            // der lange Druck hat schon gewirkt
+    if (lockStep >= 0 || sel === FXT) { openLock(s); return; }   // Lock-Modus; FX-Spur hat nur Locks
+    // Ein trigless Step wird zum Trig - seine Locks bleiben. Nur ein Trig, der
+    // ausgeschaltet wird, nimmt seine Locks mit.
+    const war = X.scStepGet(sel, s);
+    cmd('scStepSet', sel, s, war === 1 ? 0 : 1);
+    if (war === 1) clearLocks(s);
+  };
+  g.addEventListener('pointerup', ende);
+  g.addEventListener('pointercancel', ende);
+}
+padsInit();
+
 function buildPads() {
   const g = el('pads');
   g.innerHTML = '';
@@ -1215,30 +1298,6 @@ function buildPads() {
     p.className = 'pad' + (i % 4 === 0 ? ' beat' : '');
     p.dataset.s = s;
     p.innerHTML = `${s + 1}<span class="lk" hidden></span>`;
-    let timer = null, moved = false, x0 = 0, y0 = 0;
-    p.addEventListener('pointerdown', e => {
-      moved = false; x0 = e.clientX; y0 = e.clientY;
-      selx.shift = !!e.shiftKey;
-      if (selx.on || selx.shift) { timer = setTimeout(() => { timer = null; }, 100000); return; }   // im Auswahlmodus kein Lock-Halten
-      timer = setTimeout(() => { timer = null; openLock(s); }, 350);   // halten = Lock-Modus
-    }, {passive: true});
-    p.addEventListener('pointermove', e => {
-      if (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10) moved = true;
-    }, {passive: true});
-    const up = () => {
-      if (timer === null) return;                 // der lange Druck hat schon gewirkt
-      clearTimeout(timer); timer = null;
-      if (moved) return;
-      if (selx.on || selx.shift) { selTap(s, selx.shift); selx.shift = false; return; }
-      if (lockStep >= 0 || sel === FXT) { openLock(s); return; } // Lock-Modus; FX-Spur hat nur Locks
-      // Ein trigless Step wird zum Trig - seine Locks bleiben. Nur ein Trig, der
-      // ausgeschaltet wird, nimmt seine Locks mit.
-      const war = X.scStepGet(sel, s);
-      cmd('scStepSet', sel, s, war === 1 ? 0 : 1);
-      if (war === 1) clearLocks(s);
-    };
-    p.addEventListener('pointerup', up);
-    p.addEventListener('pointercancel', () => { clearTimeout(timer); timer = null; });
     g.appendChild(p);
   }
   padTitleSet(spurName(sel), `${X.scTrackLen(sel)} Steps`);

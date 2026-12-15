@@ -192,6 +192,37 @@ async function R(p, id) {
   chk(await p.locator('.pad.on').count() === anVorher, 'ein Step laesst sich nicht loeschen');
   chk(await p.locator('.pad.now').count() === 1, 'der Zeiger laeuft nicht mit');
 
+  grp('Steps malen: ueber die Pads wischen');
+  {
+    const an = async () => p.evaluate(() => [...document.querySelectorAll('.pad')].map(e => e.classList.contains('on') ? 1 : 0).join(''));
+    const mitte = async i => { const b = await p.locator('.pad').nth(i).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const wisch = async (von, bis) => {
+      const [x0, y0] = await mitte(von), [x1, y1] = await mitte(bis);
+      await p.mouse.move(x0, y0); await p.mouse.down();
+      for (let k = 1; k <= 12; k++) await p.mouse.move(x0 + (x1 - x0) * k / 12, y0 + (y1 - y0) * k / 12);
+      await p.mouse.up(); await p.waitForTimeout(200);
+    };
+    const vorher = await an();
+    chk(vorher.slice(1, 4) === '000', 'Steps 2-4 sind vorher nicht leer: ' + vorher);
+    await wisch(1, 3);
+    chk((await an()).slice(1, 4) === '111', 'ein Wisch ueber Step 2-4 setzt sie nicht: ' + await an());
+    chk(!(await p.locator('#lockbar').isVisible()), 'ein Wisch oeffnet den Lock-Modus');
+    await wisch(3, 1);                                    // beginnt auf einem gesetzten Step: loescht
+    chk((await an()) === vorher, 'ein Wisch von einem gesetzten Step loescht nicht: ' + await an());
+    await p.waitForTimeout(900);                          // eigener Rueckgaengig-Schritt
+    await wisch(1, 3);
+    await p.waitForTimeout(900);
+    await p.locator('#undoBtn').tap(); await p.waitForTimeout(300);
+    chk((await an()) === vorher, 'ein Strich ist nicht EIN Rueckgaengig-Schritt: ' + await an());
+    // Zittern auf einem Pad bleibt ein Tipp
+    const [x, y] = await mitte(2);
+    await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + 4, y + 3); await p.mouse.up();
+    await p.waitForTimeout(200);
+    chk((await an())[2] === '1', 'ein leicht verwackelter Tipp setzt keinen Step');
+    await p.locator('.pad').nth(2).tap(); await p.waitForTimeout(200);
+    chk((await an()) === vorher, 'Aufraeumen nach dem Mal-Test ging schief');
+  }
+
   grp('Pattern wechseln im Takt');
   // Der Takt beginnt mit dem Start neu - sonst kann der Wechsel schneller kommen als die
   // Pruefung, und der Test misst nur, wie lange er selbst gebraucht hat.
