@@ -53,9 +53,9 @@ function wav(datei) {
   const bpmA = (await A.p.locator('#bpm').textContent()).trim();
   chk(store.has('data/users/u1/projekt'), 'das Projekt liegt nicht im Konto');
   chk([...store.keys()].some(k => /smp-[0-9a-f]+-0$/.test(k)), 'das Sample liegt nicht im Konto');
-  await A.p.locator('#docBtn').click(); await A.p.waitForTimeout(200);
+  await A.p.locator('#setBtn').click(); await A.p.waitForTimeout(200);
   const standA = await A.p.locator('#saveState').textContent();
-  chk(/Account: saved/.test(standA), 'die Anzeige sagt nicht, dass ins Konto gespeichert wurde: ' + standA);
+  chk(/Claude account: saved/.test(standA), 'die Anzeige sagt nicht, dass ins Konto gespeichert wurde: ' + standA);
   await A.ctx.close();
   // Geraet B: frischer Browser-Speicher
   const B = await seite();

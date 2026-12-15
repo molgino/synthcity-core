@@ -90,10 +90,8 @@ async function R(p, id) {
   chk((await p.locator('.row[data-id="trk.lfo1.dest"] .v').textContent()).trim() === 'CUTOFF', 'das LFO-Ziel laesst sich nicht waehlen');
   await p.locator('.row[data-id="trk.lfo1.rate"]').click(); await p.waitForTimeout(200);
   await p.locator('#pickList button', {hasText: '1/16T'}).click(); await p.waitForTimeout(150);
-  await p.locator('#docBtn').click(); await p.waitForTimeout(150);
-  const md = await p.locator('#docText').inputValue();
+  const md = await p.evaluate(() => window.synthcityDoc());
   chk(/\.trk\.0\.lfo1\.dest = 4$/m.test(md) && /\.trk\.0\.lfo1\.rate = 13$/m.test(md), 'LFO-Ziel und -Rate stehen nicht im Dokument');
-  await p.locator('#docClose').click();
   await p.locator('.row[data-id="trk.lfo1.dest"]').click(); await p.waitForTimeout(200);
   await p.locator('#pickList button', {hasText: 'NONE'}).click(); await p.waitForTimeout(150);
   // FX: Echo, Hall und Summe sind Projektwerte und lassen sich verstellen
@@ -108,9 +106,7 @@ async function R(p, id) {
   await p.locator('#fineBtns button').nth(3).click(); await p.waitForTimeout(100);       // +10
   await p.locator('#fineClose').click(); await p.waitForTimeout(150);
   chk((await hz.locator('.v').textContent()).trim() !== hzVor, 'die Hallzeit laesst sich nicht verstellen');
-  await p.locator('#docBtn').click(); await p.waitForTimeout(150);
-  chk(/^fx\.b\.dec = 102$/m.test(await p.locator('#docText').inputValue()), 'die Hallzeit steht nicht im Dokument');
-  await p.locator('#docClose').click();
+  chk(/^fx\.b\.dec = 102$/m.test(await p.evaluate(() => window.synthcityDoc())), 'die Hallzeit steht nicht im Dokument');
   await p.locator('.row[data-id="fx.a.div"]').click(); await p.waitForTimeout(200);
   chk(await p.locator('#pick').isVisible() && await p.locator('#pickList button').count() === 9, 'ECHO hat keine Auswahlliste der Notenwerte');
   await p.locator('#pickClose').click(); await p.waitForTimeout(100);
@@ -296,11 +292,9 @@ async function R(p, id) {
     await p.locator('#seClose').tap(); await p.waitForTimeout(200);
     await p.locator('#smpClose').tap(); await p.waitForTimeout(150);
     // Der Ausschnitt steht im Dokument
-    await p.locator('#docBtn').tap(); await p.waitForTimeout(200);
-    const doc = await p.locator('#docText').inputValue();
+    const doc = await p.evaluate(() => window.synthcityDoc());
     chk(/smp\.0\.a = \d+/.test(doc) && /smp\.0\.b = 19200/.test(doc) && /smp\.0\.loop = 1/.test(doc),
         'der Ausschnitt steht nicht im Dokument');
-    await p.locator('#docClose').tap();
   }
 
   grp('Genaue Werte: antippen statt ziehen');
@@ -358,10 +352,8 @@ async function R(p, id) {
     chk((await fr.locator('.v').textContent()).trim() === grund, 'die Scene hat den Grundwert ueberschrieben');
     chk(await p.locator('#scnB').evaluate(e => e.classList.contains('has')), 'B zeigt nicht, dass es etwas enthaelt');
     // Im Dokument
-    await p.locator('#docBtn').tap(); await p.waitForTimeout(200);
-    chk(/pat\.0\.sc\.1\.trk\.3\.flt\.reso = \d+/.test(await p.locator('#docText').inputValue()),
+    chk(/pat\.0\.sc\.1\.trk\.3\.flt\.reso = \d+/.test(await p.evaluate(() => window.synthcityDoc())),
         'die Scene steht nicht im Dokument');
-    await p.locator('#docClose').tap();
     // Lock-Modus und Scene-Modus schliessen einander aus
     await p.locator('#scnA').tap(); await p.waitForTimeout(150);
     await p.locator('.pad').first().dispatchEvent('pointerdown'); await p.waitForTimeout(450);
@@ -443,9 +435,7 @@ async function R(p, id) {
     await p.locator('#skBody h4', {hasText: 'LENGTH'}).locator('xpath=following-sibling::div[1]').locator('button', {hasText: '\u221216'}).tap();
     await chip('DIVISION', '1/16').tap();
     await p.locator('#skClose').tap(); await p.waitForTimeout(200);
-    await p.locator('#docBtn').tap(); await p.waitForTimeout(200);
-    chk(/pat\.0\.swing = 58/.test(await p.locator('#docText').inputValue()), 'der Swing des Patterns steht nicht im Dokument');
-    await p.locator('#docClose').tap();
+    chk(/pat\.0\.swing = 58/.test(await p.evaluate(() => window.synthcityDoc())), 'der Swing des Patterns steht nicht im Dokument');
     await p.locator('#padTitle').tap(); await p.waitForTimeout(200);
     await chip('SWING', 'PROJECT').tap();
     await p.locator('#skClose').tap(); await p.waitForTimeout(200);
@@ -488,11 +478,9 @@ async function R(p, id) {
     await vm.tap(); await p.waitForTimeout(200);
     await p.locator('#pickList button', {hasText: 'LEGATO'}).tap(); await p.waitForTimeout(200);
     chk((await vm.locator('.v').textContent()).trim() === 'LEGATO', 'der Stimmenmodus laesst sich nicht waehlen');
-    await p.locator('#docBtn').tap(); await p.waitForTimeout(200);
-    const doc = await p.locator('#docText').inputValue();
+    const doc = await p.evaluate(() => window.synthcityDoc());
     chk(/pat\.0\.trk\.0\.vmode = 2/.test(doc) && /pat\.0\.trk\.0\.st\.0\.nt2 = 28/.test(doc),
         'Stimmenmodus und Akkord-Lock stehen nicht im Dokument');
-    await p.locator('#docClose').tap();
     await vm.tap(); await p.waitForTimeout(200);
     await p.locator('#pickList button', {hasText: 'POLY'}).tap(); await p.waitForTimeout(150);
   }
@@ -588,12 +576,10 @@ async function R(p, id) {
     await p.locator('#songAddHalt').tap(); await p.waitForTimeout(150);
     chk((await p.locator('.songrow:not(.songhead)').nth(3).textContent()).includes('HALT'), 'eine HALT-Zeile laesst sich nicht anlegen');
     await p.locator('#songClose').tap();
-    await p.locator('#docBtn').tap(); await p.waitForTimeout(150);
-    const sd = await p.locator('#docText').inputValue();
+    const sd = await p.evaluate(() => window.synthcityDoc());
     chk(/^song\.0\.start = 1$/m.test(sd) && /^song\.0\.len = 16$/m.test(sd) && /^song\.0\.morph = 101$/m.test(sd)
         && /^song\.1\.mute = 1$/m.test(sd) && /^song\.2\.type = 1$/m.test(sd) && /^song\.2\.rep = 2$/m.test(sd) && /^song\.3\.type = 2$/m.test(sd),
         'die Song-Zeilen stehen nicht im Dokument');
-    await p.locator('#docClose').tap();
 
     // Song aufnehmen: EXPORT WAV (offline) von Zeile 1 bis 1, ohne Ausklang -> genau 1 Zeile lang
     await p.locator('#songBtn').tap(); await p.waitForTimeout(200);
@@ -632,7 +618,7 @@ async function R(p, id) {
     await p.waitForTimeout(200);
     const halten = async (loc, ms = 600) => { await loc.dispatchEvent('pointerdown'); await p.waitForTimeout(ms); await loc.dispatchEvent('pointerup'); await p.waitForTimeout(200); };
     const ons = async () => p.evaluate(() => [...document.querySelectorAll('.pad')].map(e => e.classList.contains('on') ? 1 : 0).join(''));
-    const docText = async () => { await p.locator('#docBtn').tap(); await p.waitForTimeout(150); const t = await p.locator('#docText').inputValue(); await p.locator('#docClose').tap(); return t; };
+    const docText = async () => await p.evaluate(() => window.synthcityDoc());
 
     // Ein leeres Pattern bekommt einen Trig: danach gilt es als benutzt und steht im Dokument
     await p.locator('.pt').nth(12).tap(); await p.waitForTimeout(250);
@@ -711,9 +697,7 @@ async function R(p, id) {
     await p.locator('#lockDone').tap(); await p.waitForTimeout(150);
     chk(!(await fb.evaluate(e => e.classList.contains('locked'))), 'ausserhalb des Lock-Modus steht der Lock statt des Grundwerts');
     chk(await p.locator('.pad').nth(4).evaluate(e => e.classList.contains('trigless')), 'der FX-Step zeigt seinen Lock nicht');
-    await p.locator('#docBtn').tap(); await p.waitForTimeout(150);
-    chk(/^pat\.0\.fx\.st\.4\.fx\.a\.fb = \d+$/m.test(await p.locator('#docText').inputValue()), 'der FX-Lock steht nicht im Dokument');
-    await p.locator('#docClose').tap();
+    chk(/^pat\.0\.fx\.st\.4\.fx\.a\.fb = \d+$/m.test(await p.evaluate(() => window.synthcityDoc())), 'der FX-Lock steht nicht im Dokument');
     // Leeren ueber langes Druecken auf FX
     await p.locator('.trk.fxtrk').dispatchEvent('pointerdown'); await p.waitForTimeout(600);
     await p.locator('.trk.fxtrk').dispatchEvent('pointerup'); await p.waitForTimeout(200);
@@ -723,16 +707,16 @@ async function R(p, id) {
     chk(!(await p.locator('#ptabs').isHidden()), 'zurueck auf Spur 1 fehlen die Reiter');
   }
 
-  // Am schmalen Schirm stehen Wiederholen und KIT im DOC-Fenster.
+  // Am schmalen Schirm stehen Wiederholen und KIT in den Einstellungen.
   const redoTap = async () => {
     if (await p.locator('#redoBtn').isVisible()) return p.locator('#redoBtn').tap();
-    await p.locator('#docBtn').tap(); await p.waitForTimeout(150);
-    await p.locator('#docRedo').tap(); await p.locator('#docClose').tap();
+    await p.locator('#setBtn').tap(); await p.waitForTimeout(150);
+    await p.locator('#setRedo').tap(); await p.locator('#setClose').tap();
   };
   const libTap = async () => {
     if (await p.locator('#libBtn').isVisible()) return p.locator('#libBtn').tap();
-    await p.locator('#docBtn').tap(); await p.waitForTimeout(150);
-    await p.locator('#docLib').tap();
+    await p.locator('#setBtn').tap(); await p.waitForTimeout(150);
+    await p.locator('#setLib').tap();
   };
   grp('Rueckgaengig / Wiederholen');
   {
@@ -816,21 +800,68 @@ async function R(p, id) {
     const vorher = await bpm();
     for (let i = 0; i < 7; i++) await p.locator('#bpmUp').tap();
     await p.waitForTimeout(2200);                                      // Autosave alle 1,5 s
-    const doc = await p.evaluate(() => document.getElementById('docBtn').click() || document.getElementById('docText').value);
-    await p.locator('#docClose').tap();
+    const doc = await p.evaluate(() => window.synthcityDoc());
     await p.reload(); await p.waitForTimeout(1800);
     chk(await bpm() === vorher + 7, 'nach dem Neuladen ist das Tempo wieder ' + await bpm() + ' statt ' + (vorher + 7));
-    await p.locator('#docBtn').tap(); await p.waitForTimeout(200);
     const sortiert = t => t.split('\n').sort().join('\n');
-    chk(sortiert(await p.locator('#docText').inputValue()) === sortiert(doc), 'nach dem Neuladen ist das Projekt nicht dasselbe');
+    chk(sortiert(await p.evaluate(() => window.synthcityDoc())) === sortiert(doc), 'nach dem Neuladen ist das Projekt nicht dasselbe');
     chk((await p.locator('#saveState').textContent()).includes('loaded'), 'die Anzeige sagt nicht, woher das Projekt kommt');
     // NEU braucht zwei Tipps und bringt die Demo zurueck - auch nach dem naechsten Neuladen
-    await p.locator('#docNew').tap(); await p.waitForTimeout(150);
+    await p.locator('#setBtn').tap(); await p.waitForTimeout(150);
+    await p.locator('#setDemo').tap(); await p.waitForTimeout(150);
     chk(await bpm() === vorher + 7, 'ein einziger Tipp auf NEU setzt schon zurueck');
-    await p.locator('#docNew').tap(); await p.waitForTimeout(2200);
+    await p.locator('#setDemo').tap(); await p.waitForTimeout(2200);
+    chk(!(await p.locator('#set').evaluate(d => d.open)), 'die Einstellungen bleiben nach LOAD DEMO offen');
     chk(await bpm() === vorher, 'NEU bringt die Demo nicht zurueck');
     await p.reload(); await p.waitForTimeout(1800);
     chk(await bpm() === vorher, 'nach NEU und Neuladen ist das alte Projekt wieder da');
+  }
+
+  grp('Einstellungen');
+  {
+    const D = () => p.evaluate(() => window.synthcityDoc());
+    await p.locator('#setBtn').tap(); await p.waitForTimeout(150);
+    chk(await p.locator('#set').evaluate(d => d.open), 'das Zahnrad oeffnet die Einstellungen nicht');
+    chk(await p.locator('#doc').count() === 0 && await p.locator('#docText').count() === 0, 'das alte DOC-Fenster gibt es noch');
+    // Lautstaerke: der Regler schreibt master.vol
+    await p.locator('#setVol').evaluate(e => { e.value = 60; e.dispatchEvent(new Event('input')); });
+    chk(/^master\.vol = 60$/m.test(await D()), 'der Lautstaerke-Regler schreibt master.vol nicht');
+    chk((await p.locator('#setVolV').textContent()).trim() !== '', 'die Lautstaerke zeigt keinen Wert');
+    // Neues leeres Projekt: zwei Tipps, keine Trigs mehr, Rueckgaengig holt das alte zurueck
+    const vorher = await D();
+    await p.locator('#setEmpty').tap(); await p.waitForTimeout(100);
+    chk(await D() === vorher, 'ein einziger Tipp auf NEW EMPTY ersetzt schon das Projekt');
+    await p.locator('#setEmpty').tap(); await p.waitForTimeout(300);
+    const leer = await D();
+    chk(!/\.st\.\d+ = 1$/m.test(leer), 'das neue Projekt hat noch Trigs');
+    chk(!(await p.locator('#set').evaluate(d => d.open)), 'die Einstellungen bleiben nach NEW EMPTY offen');
+    await p.locator('#undoBtn').tap(); await p.waitForTimeout(300);
+    chk(/^master\.vol = 60$/m.test(await D()), 'Rueckgaengig holt das alte Projekt nach NEW EMPTY nicht zurueck');
+    await p.locator('#setBtn').tap(); await p.waitForTimeout(150);
+    await p.locator('#setVol').evaluate(e => { e.value = 100; e.dispatchEvent(new Event('input')); });
+    await p.locator('#setClose').tap();
+  }
+  // Am Handy muss jeder Knopf der Einstellungen zu treffen sein.
+  for (const name of ['iPhone SE', 'iPhone 13 landscape']) {
+    const c2 = await b.newContext({...devices[name]});
+    const q = await c2.newPage();
+    await q.goto(url); await q.waitForTimeout(1000);
+    await q.locator('#setBtn').tap(); await q.waitForTimeout(200);
+    const r = await q.evaluate(async () => {
+      const W = document.documentElement.clientWidth, bad = [];
+      for (const e of document.querySelectorAll('#set button:not([hidden]), #set input[type=range]')) {
+        if (e.closest('[hidden]')) continue;
+        e.scrollIntoView({block: 'center'});
+        await new Promise(r => requestAnimationFrame(r));
+        const b = e.getBoundingClientRect();
+        const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        if (b.right > W + 1 || b.height < 30 || !(t === e || e.contains(t))) bad.push(e.id || e.textContent.trim());
+      }
+      return {bad, breit: document.getElementById('set').scrollWidth > document.getElementById('set').clientWidth + 1};
+    });
+    chk(!r.bad.length, name + ': in den Einstellungen nicht zu treffen: ' + r.bad.join(', '));
+    chk(!r.breit, name + ': die Einstellungen sind breiter als der Schirm');
+    await c2.close();
   }
 
   grp('Auf echten Handygroessen ist alles zu treffen');
@@ -846,7 +877,7 @@ async function R(p, id) {
     const r = await q.evaluate(() => {
       const W = document.documentElement.clientWidth;
       const fehlt = [];
-      for (const s of ['.trk .m', '#play', '#fill', '#songBtn', '#smpBtn', '#docBtn',
+      for (const s of ['.trk .m', '#play', '#fill', '#songBtn', '#smpBtn', '#setBtn',
                        '#bpmUp', '#bpmDn', '.pt', '#patToggle', '#morph', '.pad'])
         for (const el of document.querySelectorAll(s)) {
           const b = el.getBoundingClientRect();
