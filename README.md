@@ -169,8 +169,9 @@ keine Bearbeitung; Laden und Öffnen beginnen einen neuen Verlauf. Am schmalen H
 ↶ oben, ↷ in den Einstellungen (Zahnrad).
 
 **Sounds und Kits:** **KIT** in der Kopfzeile (am schmalen Handy in den Einstellungen unter
-SOUNDS & KITS) öffnet die Bibliothek. Oben stehen die **Werksklänge** (Drums, Bass, Lead,
-Keys, Pad — `src/factory.h`) bzw. die **Werks-Kits** (fünf Sätze für alle acht Spuren); ein
+SOUNDS & KITS) öffnet die Bibliothek. Oben stehen die **Werksklänge** (63 Klänge: Drums, Bass, Lead,
+Keys, Pad, FX — `src/factory.h`) bzw. die **Werks-Kits** (13 Sätze für alle acht Spuren,
+von Basic Beat über Techno, Dub Techno, Trap und Synthwave bis Lo-Fi, Chiptune, Ambient und Rave); ein
 Tipp legt sie auf die Spur bzw. das Pattern, Steps und Locks bleiben, ↶ nimmt es zurück.
 Darunter die eigenen Einträge: Sound der gewählten Spur oder Kit aller acht Spuren unter
 einem Namen sichern, laden, löschen (zwei Tipps). Die Einträge liegen im Browser-Speicher.
