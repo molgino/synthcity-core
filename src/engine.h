@@ -582,6 +582,17 @@ struct Engine : Sink {
         recDelay = 0;
     }
     int  recFrames() const { return (recSlot >= 0) ? pool.s[recSlot].n : 0; }
+
+    // Platz im Sample-Vorrat zurueckholen. Stimmen merken sich, wo ihr Klang liegt - wer
+    // gerade ein Sample spielt, wird darum abgeschnitten. Waehrend einer Aufnahme nie.
+    bool compactPool() {
+        if (recOn) return false;
+        if (pool.used == pool.liveValues()) return true;
+        for (int i = 0; i < NVOICES; i++)
+            if (v[i].used && (v[i].preview || v[i].machineIndex >= 3)) v[i].used = false;
+        pool.compact();
+        return true;
+    }
     void stop()  { seq.stop(); for (int i = 0; i < NVOICES; i++) v[i].release(); }
 
     // --- Tempo -------------------------------------------------------------------------------

@@ -128,7 +128,28 @@ static void testRecorder() {
     CHECK(!engine.pool.wanted(3) && engine.pool.used == 10624);
 }
 
+// Ein voller Vorrat holt die Reste ersetzter Klaenge zurueck, statt "voll" zu melden.
+static void testPoolCompact() {
+    scSmpClear();
+    const int big = SMP_POOL / 3;
+    static float a[SMP_POOL / 3], b[SMP_POOL / 3];
+    for (int i = 0; i < big; i++) { a[i] = 0.25f; b[i] = -0.5f; }
+    CHECK(scSmpSet(0, a, big, 48000, "a", 0, 1));
+    CHECK(scSmpSet(1, b, big, 48000, "b", 0, 1));
+    // Platz 0 dreimal neu belegen: ohne Zurueckholen waere spaetestens das dritte Mal voll.
+    for (int k = 0; k < 3; k++) CHECK(scSmpSet(0, a, big, 48000, "a", 0, 1));
+    CHECK(scSmpPoolLive() == 2 * big);
+    // Platz 1 hat seinen Inhalt behalten, auch wenn er dabei verschoben wurde.
+    CHECK(scSmpFrames(1) == big && scSmpData(1)[0] == -0.5f && scSmpData(1)[big - 1] == -0.5f);
+    CHECK(scSmpData(0)[0] == 0.25f);
+    // Was wirklich nicht passt, bleibt draussen.
+    static float c[SMP_POOL / 2];
+    CHECK(!scSmpSet(2, c, SMP_POOL / 2, 48000, "c", 0, 1));
+    scSmpClear();
+}
+
 int main() {
+    testPoolCompact();
     testSlices();
     testSampleModeAndBpm();
     testRecorder();

@@ -123,7 +123,7 @@ const grp = n => console.log('- ' + n);
     chk(x.scSmpFrames(0) === n, 'Laenge stimmt nicht');
     chk(str(x.scSmpName(0)) === 'sinus', 'Name stimmt nicht');
     chk(x.scSmpFrames(5) === 0, 'ein leerer Platz meldet Laenge');
-    chk(x.scSmpFree() > 0 && x.scSmpFree() < 1 << 21, 'freier Platz unplausibel');
+    chk(x.scSmpFree() > 0 && x.scSmpFree() < x.scSmpPoolSize(), 'freier Platz unplausibel');
 
     x.scSet(0, slotOf('trk.machine'), 3);
     x.scSet(0, slotOf('trk.smp'), 0);

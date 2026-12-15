@@ -21,6 +21,8 @@
   --rail: 76px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* Unter 16 px zoomt das iPhone beim Tippen in das Feld hinein und danach nicht wieder heraus. */
+input:not([type=range]):not([type=file]), select, textarea { font-size: 16px; }
 /* Auf einer Geraetefront markiert man keinen Text: ein Druck auf M soll stumm schalten,
    nicht die Beschriftung auswaehlen. Nur das Dokumentfeld bleibt auswaehlbar. */
 #app, #app * { -webkit-user-select: none; user-select: none; }
@@ -2081,7 +2083,8 @@ async function smpLoadFiles(files) {
       const name = f.name.replace(/\.[^.]+$/, '').slice(0, 20);
       // Eine Stelle legt Samples ab - sie rechnet die Kanaele richtig mit.
       if (!smpPut(slot, mono, rate, ch, name)) {
-        el('smpList').innerHTML = '<div class="err">The pool is full.</div>';
+        el('smpList').innerHTML = '<div class="err"></div>';
+        el('smpList').firstChild.textContent = poolFullMsg(true);
         return;
       }
       smpStore(name, mono, rate, ch);
@@ -2405,6 +2408,14 @@ async function smpRestoreWanted() {
   return gefunden;
 }
 // Ein fertiges Sample in beide Kerne legen.
+// Warum etwas nicht mehr hineinpasst: alle 64 Plaetze belegt, oder der Speicher voll.
+function poolFullMsg(tooLong) {
+  const used = X.scSmpPoolLive() / 48000, all = X.scSmpPoolSize() / 48000;
+  const t = sec => sec >= 90 ? (sec / 60).toFixed(1) + ' min' : Math.round(sec) + ' s';
+  return tooLong
+    ? 'Sample memory is full: ' + t(used) + ' of about ' + t(all) + ' (mono) in use. Stereo takes twice as much. Clear samples you no longer use.'
+    : 'All ' + X.scSmpSlots() + ' sample slots are taken. Clear a slot you no longer use.';
+}
 function smpPut(slot, data, rate, ch, name) {
   const nb = new TextEncoder().encode(name);
   const dp = X.scScratch(data.length * 4 + nb.length + 64);
@@ -3733,10 +3744,10 @@ async function slLoad(names, first) {
   let slot = first, n = 0;
   for (const name of names) {
     while (slot < X.scSmpSlots() && slot !== first && (X.scSmpFrames(slot) || X.scSmpWanted(slot))) slot++;
-    if (slot >= X.scSmpSlots()) { el('slInfo').textContent = 'The pool is full.'; break; }
+    if (slot >= X.scSmpSlots()) { el('slInfo').textContent = poolFullMsg(false); break; }
     const rec = await smpFetchLocal(name);
     if (!rec) continue;
-    if (!smpPut(slot, rec.data, rec.rate, rec.ch || 1, name)) { el('slInfo').textContent = 'The pool is full.'; break; }
+    if (!smpPut(slot, rec.data, rec.rate, rec.ch || 1, name)) { el('slInfo').textContent = poolFullMsg(true); break; }
     cloudSmpPut(name, rec.data, rec.rate, rec.ch || 1);      // im Projekt: auch ins Konto
     n++; slot++;
   }
