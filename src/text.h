@@ -57,7 +57,9 @@ inline const char* vmodeName(int v) {
     return n[v < 0 ? 0 : (v > 2 ? 2 : v)];
 }
 inline const char* fltTypeName(int v) {
-    static const char* n[] = {"LOWPASS", "BANDPASS", "HIGHPASS", "NOTCH", "LADDER 24"};
+    static const char* n[] = {"LP 12", "LP 24", "LADDER", "HP 12", "HP 24", "BP 12", "BP 24",
+                              "PEAK", "NOTCH", "COMB +", "COMB -", "VOWEL"};
+    static_assert(sizeof(n) / sizeof(n[0]) == FLT_N, "Filternamen fehlen");
     return n[((v % FLT_N) + FLT_N) % FLT_N];
 }
 
@@ -112,6 +114,12 @@ inline int enumCount(const ParamDef& d) {
 inline const char* enumGroup(const ParamDef& d, int i) {
     if (!strncmp(d.id, "trk.", 4) && !strcmp(modField(d.id), "dest") && i > 0 && i < MOD_NDEST)
         return MOD_DESTS[i].trig ? "At trig (sampled once per note)" : "While the note plays";
+    if (!strcmp(d.id, "trk.flt.type")) {
+        static const char* g[] = {"Low pass", "Low pass", "Low pass", "High pass", "High pass", "Band pass",
+                                  "Band pass", "Peak and notch", "Peak and notch", "Comb", "Comb", "Formant"};
+        static_assert(sizeof(g) / sizeof(g[0]) == FLT_N, "Filtergruppen fehlen");
+        return i >= 0 && i < FLT_N ? g[i] : "";
+    }
     if (d.kind != PK_COND) return "";
     if (i < 9)  return "Fixed";
     if (i < 28) return "Probability";

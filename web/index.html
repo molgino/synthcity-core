@@ -244,6 +244,7 @@ footer {
 .libRow > button.mini { flex: 0 0 auto; min-width: 44px; justify-content: center; }
 .sheet button.cur { background: var(--amber); color: #15100a; border-color: var(--amber); }
 .sheet button .n { font-family: var(--mono); font-size: 12px; }
+.sheet button .ficon { margin-left: auto; width: 72px; height: 26px; flex: none; }
 .sheet button .v { margin-left: auto; font-family: var(--mono); font-size: 11px; opacity: .7; }
 #seWave { width: 100%; max-width: 100%; height: clamp(150px, 30vh, 240px); background: var(--panel); border: 1px solid var(--line);
           border-radius: 6px; touch-action: none; display: block; }
@@ -1374,7 +1375,8 @@ function buildParams() {
     if (g !== group) {
       group = g;
       if (!gruppen.includes(g)) gruppen.push(g);
-      if (GRAPH_OF[g]) graphBlock(box, g, GRAPH_OF[g]);
+      const bilder = GRAPH_OF[g] || [], schon = box.querySelectorAll('.graph[data-g="' + g + '"]').length;
+      if (schon < bilder.length) graphBlock(box, g, bilder[schon]);
       // GLIDE/UNISON stehen in der Liste weiter hinten, gehoeren aber auch zu Akkord: der
       // Knopf kommt nur einmal (zwei gleiche IDs verwirren Tests und Bildschirmleser).
       if (g === 'Akkord' && !box.querySelector('#chordBtn')) {
@@ -1553,6 +1555,22 @@ const knobSteps = p => {
   const m = /^trk\.src\.([a-h])$/.exec(p.id);
   return m && sel < FXT ? X.scMachSteps(machOf(sel), m[1].charCodeAt(0) - 97) : 0;
 };
+// Kleine Frequenzgang-Kurve fuer die Typ-Auswahl (FREQ Mitte, etwas Resonanz) - vom Kern gerechnet.
+function fltIcon(type, on) {
+  const w = 72, h = 26, dpr = window.devicePixelRatio || 1;
+  const cv = document.createElement('canvas');
+  cv.className = 'ficon'; cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  g.beginPath();
+  for (let x = 0; x <= w; x += 2) {
+    const hz = 20 * Math.pow(1000, x / w), db = Math.max(-30, Math.min(18, X.scFilterDb(type, 70, 60, hz, 48000)));
+    const y = 2 + (18 - db) / 48 * (h - 4);
+    x ? g.lineTo(x, y) : g.moveTo(x, y);
+  }
+  g.strokeStyle = on ? '#15100a' : (getComputedStyle(document.documentElement).getPropertyValue('--ok').trim() || '#58e0bd');
+  g.lineWidth = 1.5; g.stroke();
+  return cv;
+}
 function openPick(p) {
   if (p.id === 'trk.smp') return openSmpPick(p);
   const ks = X.scEnumCount(p.i) ? 0 : knobSteps(p);
@@ -1561,7 +1579,7 @@ function openPick(p) {
   const stufeV = i => ks ? Math.floor(i * 128 / ks + 64 / ks) : X.scEnumValue(p.i, i);
   const curRaw = p.id === 'trk.machine' && slicePlayback(sel) ? 3 : valueOf(p).v;
   const cur = ks ? stufeV(Math.min(ks - 1, Math.floor(curRaw * ks / 128))) : curRaw;
-  el('pickTitle').textContent = rowName(p) + '  ' + p.id;
+  el('pickTitle').textContent = p.id === 'trk.flt.type' ? 'FILTER TYPE' : rowName(p);
   const list = el('pickList');
   list.innerHTML = '';
   let group = '';
@@ -1580,6 +1598,8 @@ function openPick(p) {
     const b = document.createElement('button');
     b.className = v === cur ? 'cur' : '';
     b.innerHTML = `<span class="n">${ptext(p, v)}</span>`;
+    // Filtertyp: daneben eine kleine Kurve, damit man sieht, was der Typ tut
+    if (p.id === 'trk.flt.type') b.appendChild(fltIcon(v, v === cur));
     b.onclick = () => {
       // Die Machine ist kein gewoehnlicher Wert: mit ihr wechseln auch ihre beiden Regler.
       if (p.id === 'trk.machine' && lockStep < 0) cmd('scSetMachine', sel, v);
@@ -3569,7 +3589,10 @@ el('libImportIn').onchange = async () => {
 // Wie die Detailansichten am Geraet: Huellkurven, LFO-Formen, FM-Operatoren, Kompressor-,
 // Limiter- und Clipper-Kennlinien samt Gain-Reduction. Gezeigt wird, was gerade gilt -
 // im Lock- oder Scene-Modus also der gelockte Wert.
-const GRAPH_OF = {Filter: 'filter', Huellkurve: 'amp', Mod: 'mod', Quelle: 'fm'};
+// Je Gruppe die Bilder in der Reihenfolge, in der die Gruppe in der Liste beginnt. Der Filter
+// kommt zweimal (Frequenz/Resonanz oben, die eigene Huellkurve weiter unten in der Tabelle):
+// oben steht der Frequenzgang, bei der Huellkurve ihr Bild - jedes genau einmal.
+const GRAPH_OF = {Filter: ['fresp', 'filter'], Huellkurve: ['amp'], Mod: ['mod'], Quelle: ['fm']};
 const PID = {};
 const pv = id => { const p = PID[id] || (PID[id] = P.find(q => q.id === id)); return p ? valueOf(p).v : 0; };
 const pTimeJ = v => 0.001 * Math.pow(10, 4 * v / 127);
@@ -3679,6 +3702,32 @@ const GRAPHS = {
     const a = pTimeJ(pv('trk.amp.atk')), d = pTimeJ(pv('trk.amp.dec')), s = pLevelJ(pv('trk.amp.sus')), r = pTimeJ(pv('trk.amp.rel'));
     gEnv(g, 4, 6, w - 8, h - 10, a, d, s, r, false, css('--ok'));
     t1.textContent = 'AMP ENVELOPE'; t2.textContent = 'A ' + secTxt(a) + ' \u00b7 D ' + secTxt(d) + ' \u00b7 R ' + secTxt(r);
+  },
+  // Frequenzgang: vom Kern gerechnet (scFilterDb), logarithmisch 20 Hz .. 20 kHz, +24 .. -36 dB
+  fresp(g, w, h, t1, t2) {
+    gFrame(g, 0, 0, w, h);
+    const type = pv('trk.flt.type'), fv = pv('trk.flt.freq'), rv = pv('trk.flt.reso');
+    const lo = 20, hi = 20000, top = 24, bot = -36, R = 48000;
+    const hzX = x => lo * Math.pow(hi / lo, x / w);
+    const xHz = f => Math.log(f / lo) / Math.log(hi / lo) * w;
+    const yDb = d => 4 + (top - Math.max(bot, Math.min(top, d))) / (top - bot) * (h - 8);
+    // 0-dB-Linie und Oktavmarken bei 100 Hz, 1 kHz, 10 kHz
+    g.strokeStyle = '#2b3840'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(0, yDb(0) + 0.5); g.lineTo(w, yDb(0) + 0.5); g.stroke(); g.setLineDash([]);
+    for (const [f, t] of [[100, '100'], [1000, '1k'], [10000, '10k']]) gText(g, t, xHz(f) + 3, h - 4);
+    const pts = [];
+    for (let x = 0; x <= w; x += 2) pts.push([x, yDb(X.scFilterDb(type, fv, rv, hzX(x), R))]);
+    gLine(g, pts, HUE[sel] || css('--ok'), h);
+    const fc = 20 * Math.pow(900, fv / 127);
+    g.strokeStyle = css('--amber'); g.globalAlpha = 0.6; g.beginPath(); g.moveTo(xHz(fc) + 0.5, 0); g.lineTo(xHz(fc) + 0.5, h); g.stroke(); g.globalAlpha = 1;
+    const tp = PID['trk.flt.type'] || (PID['trk.flt.type'] = P.find(q => q.id === 'trk.flt.type'));
+    const fp = PID['trk.flt.freq'] || (PID['trk.flt.freq'] = P.find(q => q.id === 'trk.flt.freq'));
+    t1.textContent = 'FILTER \u00b7 ' + ptext(tp, type);
+    let was = 'FREQ ' + ptext(fp, fv);
+    if (ptext(tp, type) === 'VOWEL') {
+      const pos = Math.max(0, Math.min(4, Math.log2(fc / 20) / 9.97 * 4)), V = 'AEIOU', i = Math.min(3, Math.floor(pos));
+      was = 'VOWEL ' + (pos - i < 0.15 ? V[i] : pos - i > 0.85 ? V[i + 1] : V[i] + '\u2192' + V[i + 1]);
+    }
+    t2.textContent = was + ' \u00b7 RESO ' + Math.round(rv);
   },
   filter(g, w, h, t1, t2) {
     gFrame(g, 0, 0, w, h);

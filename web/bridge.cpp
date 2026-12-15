@@ -514,6 +514,12 @@ float scEqResponseDb(float hz, float rate) {
     eq.configure(gEng.P.g, rate, true);
     return (float)masterEqResponseDb(eq, hz, rate);
 }
+// Frequenzgang des Spurfilters in dB - Typ, FREQ und RESO als Reglerwerte (so, wie die Oberflaeche
+// sie gerade zeigt: mit Lock oder Scene), gerechnet wie die Stimme sie umsetzt.
+float scFilterDb(float type, float freqV, float resoV, float hz, float rate) {
+    int t = ((int)(type + 0.5f) % FLT_N + FLT_N) % FLT_N;
+    return (float)fltResponseDb((FltType)t, pFreq(freqV), 0.7f + pUni(resoV) * 11.0f, hz, rate);
+}
 float scInsertReduction(int track, int stage) {
     if (track < 0 || track >= NTRACKS || stage < 0 || stage >= INSERT_STAGES) return 0.0f;
     return gEng.inserts[track][stage].reductionDb();

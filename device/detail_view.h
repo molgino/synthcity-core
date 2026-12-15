@@ -73,7 +73,7 @@ static void openDetail(DetailKind kind, int param) {
         if (kind == DETAIL_INSERT_COMP) select("TRACK COMPRESSOR", group, insertComp, 11);
         else select("TRACK CLIPPER", group, clip, 5);
         break;
-    case DETAIL_FILTER: select("FILTER ENVELOPE", "trk.flt", filter, 9); break;
+    case DETAIL_FILTER: select("FILTER", "trk.flt", filter, 9); break;
     case DETAIL_AMP: select("AMP ENVELOPE", "trk.amp", amp, 4); break;
     case DETAIL_MOD: select("MOD ENVELOPE", "trk.menv", mod, 4); break;
     case DETAIL_OPERATOR: {
@@ -219,6 +219,29 @@ static void drawDetailDynamics() {
     textR(hx + hw, y + h + 8, "NOW", C_DIM);
 }
 
+// Frequenzgang des Spurfilters - dieselbe Rechnung wie die Kurve in der Web-App (fltResponseDb)
+static void drawDetailResponse() {
+    const int x = 34, y = 100, w = 572, h = 86;
+    const int type = detailValue(8), fv = detailValue(6), rv = detailValue(7);
+    const float fc = pFreq((float)fv), q = 0.7f + pUni((float)rv) * 11.0f;
+    char head[48];
+    snprintf(head, sizeof head, "%s  %s", "RESPONSE", fltTypeName(type));
+    text(x, 80, head, C_TXT);
+    graphGrid(x, y, w, h);
+    auto yDb = [&](float db) { if (db > 24) db = 24; if (db < -36) db = -36; return y + 2 + (int)lroundf((24 - db) / 60.0f * (h - 5)); };
+    fill(x + 1, yDb(0), w - 2, 1, C_DIM);                       // 0 dB
+    const int cx = x + 1 + (int)lroundf(logf(fc / 20.0f) / logf(1000.0f) * (w - 3));
+    if (cx > x && cx < x + w - 1) fill(cx, y + 1, 1, h - 2, 0xffb020);
+    int prev = -1;
+    for (int i = 0; i < w - 2; i++) {
+        const float hz = 20.0f * powf(1000.0f, i / (float)(w - 3));
+        const int yy = clampi(yDb((float)fltResponseDb((FltType)(type % FLT_N), fc, q, hz, 48000.0f)), y + 1, y + h - 2);
+        curveSegment(x + 1 + i, yy, prev < 0 ? yy : prev, DETAIL_ACCENT);
+        prev = yy;
+    }
+    textR(x + w, 80, "20 Hz - 20 kHz", C_DIM);
+}
+
 static void drawDetailEnvelope() {
     const DetailKind kind = gDetail.kind;
     const bool mod = kind == DETAIL_MOD, amp = kind == DETAIL_AMP, op = kind == DETAIL_OPERATOR;
@@ -227,12 +250,15 @@ static void drawDetailEnvelope() {
     const float a = pTime(detailValue(idx)), decay = pTime(detailValue(idx + 1));
     const float sus = mod ? 0.0f : amp ? pLevel(detailValue(idx + 2)) : detailValue(idx + 2) * 0.01f;
     const float release = mod ? 0.0f : pTime(detailValue(idx + 3));
-    const int x = 34, y = 108, w = 572, h = 174;
+    // Filter: oben der Frequenzgang, darunter die Huellkurve (je halbe Hoehe)
+    const bool filt = kind == DETAIL_FILTER;
+    const int x = 34, y = filt ? 212 : 108, w = 572, h = filt ? 82 : 174, ly = filt ? 192 : 84;
+    if (filt) drawDetailResponse();
     const float weights[] = {1.0f + log10f(1.0f + 1000 * a), 1.0f + log10f(1.0f + 1000 * decay),
                              mod ? 0.0f : 1.8f, mod ? 0.0f : 1.0f + log10f(1.0f + 1000 * release)};
     const float total = weights[0] + weights[1] + weights[2] + weights[3];
     const char* labels[] = {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"};
-    text(x, 84, linked ? (op ? "LEGACY ENVELOPE ACTIVE" : "AMP LINK ACTIVE") : mod ? "AD ENVELOPE" : "ADSR ENVELOPE",
+    text(x, ly, linked ? (op ? "LEGACY ENVELOPE ACTIVE" : "AMP LINK ACTIVE") : mod ? "AD ENVELOPE" : "ADSR ENVELOPE",
          linked ? C_LOCK : C_TXT);
     graphGrid(x, y, w, h);
     const uint32_t accent = linked ? C_DIM : DETAIL_ACCENT;

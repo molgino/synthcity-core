@@ -3950,6 +3950,14 @@ static int selfTest(const char* shotDir) {
     CHECK(scGet(0, slotOf(pIndex("trk.flt.envmode"))) == 1 && scGet(0, slotOf(pIndex("trk.flt.atk"))) == 1,
           "The visual filter editor enables and edits its own ADSR");
     shot("01f-filter-envelope");
+    {   // Frequenzgang im selben Fenster: ein Typ mit Resonanz, damit man die Spitze sieht
+        const int ty = slotOf(pIndex("trk.flt.type")), fr = slotOf(pIndex("trk.flt.freq")), re = slotOf(pIndex("trk.flt.reso"));
+        const int t0 = scGet(0, ty), f0 = scGet(0, fr), r0 = scGet(0, re);
+        scSet(0, ty, FLT_LP24); scSet(0, fr, 70); scSet(0, re, 90); drawAll();
+        CHECK(!strcmp(fltTypeName(scGet(0, ty)), "LP 24"), "The filter type list starts with LP 12, LP 24");
+        shot("01g-filter-response");
+        scSet(0, ty, t0); scSet(0, fr, f0); scSet(0, re, r0);
+    }
     tap(BT_B);
     scSet(0, slotOf(pIndex("trk.flt.envmode")), 0);
     scSet(0, slotOf(pIndex("trk.flt.atk")), 0);

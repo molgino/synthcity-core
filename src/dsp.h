@@ -65,7 +65,14 @@ struct Osc {
 
 // --- Filter: TPT/ZDF-State-Variable (Zavalishin) -----------------------------------------------
 // Bleibt auch bei schneller Modulation der Eckfrequenz stabil und liefert LP/BP/HP gleichzeitig.
-enum FltType : uint8_t { FLT_LP = 0, FLT_BP, FLT_HP, FLT_NOTCH, FLT_LADDER, FLT_N };
+// Reihenfolge = Reihenfolge in der Auswahl: Tiefpaesse, Hochpaesse, Bandpaesse, dann die Formenden.
+enum FltType : uint8_t { FLT_LP = 0, FLT_LP24, FLT_LADDER, FLT_HP, FLT_HP24, FLT_BP, FLT_BP24,
+                         FLT_PEAK, FLT_NOTCH, FLT_COMBP, FLT_COMBN, FLT_VOWEL, FLT_N };
+// Typen, die MultiFlt rechnet (der Rest: eine Svf-Stufe bzw. die Ladder)
+inline bool fltMulti(FltType t) {
+    return t == FLT_LP24 || t == FLT_HP24 || t == FLT_BP24 || t == FLT_PEAK
+        || t == FLT_COMBP || t == FLT_COMBN || t == FLT_VOWEL;
+}
 // Die Koeffizienten werden NICHT je Sample berechnet (tanf ist teuer), sondern auf der
 // Steuerrate - set() aufrufen, dann viele Samples lang run().
 struct Svf {
@@ -92,6 +99,7 @@ struct Svf {
         case FLT_LP:    return v2;
         case FLT_BP:    return v1;
         case FLT_HP:    return hp;
+        case FLT_PEAK:  return v2 - hp;         // Resonanzspitze, Bass und Hoehen bleiben
         default:        return hp + v2;         // Notch
         }
     }
@@ -163,6 +171,133 @@ struct Ladder {
         return u;
     }
 };
+
+// --- Die uebrigen Filtertypen: alle aus SVF-Stufen oder einem Kamm --------------------------
+// Je Kanal eine Instanz. set() auf der Steuerrate, run() je Sample - wie Svf.
+//  LP24/HP24/BP24: zwei SVF hintereinander, die Resonanz nur in der zweiten (sonst pfeift es
+//                  doppelt); BP24 normiert, damit die Mitte nicht mit der Resonanz lauter wird
+//  PEAK:          Spitze bei FREQ, alles andere bleibt (gut fuer Drums und Formanten von Hand)
+//  COMB+ / COMB-: Kammfilter, FREQ = Tonhoehe des Kamms, RESO = Rueckkopplung (gesaettigt)
+//  VOWEL:         drei Formanten (A-E-I-O-U ueber FREQ), RESO macht sie schmaler
+struct MultiFlt {
+    enum { CN = 4096 };
+    Svf a, b, c;
+    float ka = 1.0f, kb = 1.0f, kc = 1.0f;     // Normierung der Bandpaesse (k der Stufe)
+    float ga = 1.0f, gb = 0.0f, gc = 0.0f;     // Formant-Pegel
+    float* cb = nullptr; int cw = 0;           // Kamm-Puffer (vom Besitzer gestellt)
+    float cd = 1.0f, cg = 0.0f, cn = 1.0f;     // Verzoegerung (Samples), Rueckkopplung, Ausgangspegel
+    void reset() { a.reset(); b.reset(); c.reset(); if (cb) for (int i = 0; i < CN; i++) cb[i] = 0.0f; cw = 0; }
+    // Koeffizienten eines anderen Kanals uebernehmen, eigener Zustand bleibt.
+    void coefFrom(const MultiFlt& o) {
+        a = a.coefOnly(o.a); b = b.coefOnly(o.b); c = c.coefOnly(o.c);
+        a.k = o.a.k; ka = o.ka; kb = o.kb; kc = o.kc; ga = o.ga; gb = o.gb; gc = o.gc;
+        cd = o.cd; cg = o.cg; cn = o.cn;
+    }
+    static void formants(float pos, float f[3]) {
+        static const float V[5][3] = {{730, 1090, 2440}, {530, 1840, 2480}, {270, 2290, 3010},
+                                      {570, 840, 2410}, {300, 870, 2240}};       // A E I O U
+        if (pos < 0.0f) pos = 0.0f;
+        if (pos > 4.0f) pos = 4.0f;
+        int i = (int)pos; if (i > 3) i = 3;
+        float t = pos - (float)i;
+        for (int k = 0; k < 3; k++) f[k] = V[i][k] + (V[i + 1][k] - V[i][k]) * t;
+    }
+    void set(FltType t, float fc, float q, float sr) {
+        switch (t) {
+        case FLT_LP24: case FLT_HP24: case FLT_BP24:
+            a.set(fc, t == FLT_BP24 ? 0.7f + (q - 0.7f) * 0.35f : 0.707f, sr);
+            b.set(fc, q, sr); ka = a.k; break;
+        case FLT_PEAK:
+            a.set(fc, q, sr); break;
+        case FLT_COMBP: case FLT_COMBN: {
+            float lo = sr / (float)(CN - 4);
+            if (fc < lo) fc = lo;
+            float hi = sr * 0.45f; if (fc > hi) fc = hi;
+            cd = sr / fc;
+            cg = (q - 0.7f) / 11.0f * 0.96f; if (cg < 0.0f) cg = 0.0f;
+            cn = 1.0f - 0.6f * cg;
+            break; }
+        case FLT_VOWEL: {
+            // FREQ 20 Hz .. 20 kHz -> Vokal A .. U (logarithmisch)
+            float pos = log2f((fc < 20.0f ? 20.0f : fc) / 20.0f) / 9.97f * 4.0f;
+            float f[3]; formants(pos, f);
+            float qq = 4.0f + (q - 0.7f) * 1.6f;
+            a.set(f[0], qq, sr); b.set(f[1], qq, sr); c.set(f[2], qq, sr);
+            ka = a.k; kb = b.k; kc = c.k; ga = 1.0f; gb = 0.6f; gc = 0.35f;
+            break; }
+        default: break;
+        }
+    }
+    float run(float x, FltType t) {
+        switch (t) {
+        case FLT_LP24: return b.run(a.run(x, FLT_LP), FLT_LP);
+        case FLT_HP24: return b.run(a.run(x, FLT_HP), FLT_HP);
+        case FLT_BP24: return b.run(ka * a.run(x, FLT_BP), FLT_BP);
+        case FLT_PEAK: return a.run(x, FLT_PEAK);
+        case FLT_COMBP: case FLT_COMBN: {
+            if (!cb) return x;
+            float rp = (float)cw - cd; if (rp < 0.0f) rp += (float)CN;
+            int i0 = (int)rp; float fr = rp - (float)i0; int i1 = i0 + 1; if (i1 >= CN) i1 = 0;
+            float d = cb[i0] + (cb[i1] - cb[i0]) * fr;
+            float y = x + (t == FLT_COMBP ? cg : -cg) * Ladder::sat(d);
+            cb[cw] = undenorm(y); if (++cw >= CN) cw = 0;
+            return y * cn; }
+        case FLT_VOWEL:
+            return 2.2f * (ga * ka * a.run(x, FLT_BP) + gb * kb * b.run(x, FLT_BP) + gc * kc * c.run(x, FLT_BP));
+        default: return x;
+        }
+    }
+};
+
+// --- Frequenzgang: fuer die Kurven in den Oberflaechen ------------------------------------------
+// Aus genau den Koeffizienten, die set() ausrechnet - die Kurve zeigt, was man hoert (ohne die
+// Saettigung, die nur bei grossen Pegeln greift). Ergebnis in dB.
+struct Cx { double re, im; };
+inline Cx cxMul(Cx a, Cx b) { return {a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re}; }
+inline Cx cxDiv(Cx a, Cx b) { double d = b.re * b.re + b.im * b.im; if (d < 1e-30) d = 1e-30;
+                              return {(a.re * b.re + a.im * b.im) / d, (a.im * b.re - a.re * b.im) / d}; }
+inline Cx cxAdd(Cx a, Cx b) { return {a.re + b.re, a.im + b.im}; }
+inline Cx cxScale(Cx a, double k) { return {a.re * k, a.im * k}; }
+// SVF-Stufe bei der vorverzerrten Frequenz w = tan(pi*hz/sr): LP, BP (roh, wie run()) und HP
+inline void svfResp(const Svf& f, double w, Cx& lp, Cx& bp, Cx& hp) {
+    double g = f.a1 > 0.0f ? (double)f.a2 / f.a1 : 1.0;
+    double x = w / g;                                   // s = j*x
+    Cx d = {1.0 - x * x, f.k * x};
+    lp = cxDiv({1, 0}, d); bp = cxDiv({0, x}, d); hp = cxDiv({-x * x, 0}, d);
+}
+inline double fltResponseDb(FltType t, float fc, float q, float hz, float sr) {
+    const double w = tanf((float)(3.14159265358979 * (hz < sr * 0.4999f ? hz : sr * 0.4999f) / sr));
+    Cx h = {1, 0}, lp, bp, hp;
+    if (t == FLT_LADDER) {
+        Ladder l; l.set(fc, q, sr);
+        double g = l.G / (1.0 - l.G), x = w / g;
+        Cx h1 = cxDiv({1, 0}, {1, x}), h4 = cxMul(cxMul(h1, h1), cxMul(h1, h1));
+        h = cxDiv(cxScale(h4, 1.0 + 0.5 * l.k), cxAdd({1, 0}, cxScale(h4, l.k)));
+    } else if (!fltMulti(t)) {
+        Svf f; f.set(fc, q, sr); svfResp(f, w, lp, bp, hp);
+        h = t == FLT_LP ? lp : t == FLT_HP ? hp : t == FLT_BP ? bp : cxAdd(lp, hp);   // NOTCH = LP + HP
+    } else {
+        MultiFlt m; m.set(t, fc, q, sr);
+        Cx l2, b2, h2;
+        switch (t) {
+        case FLT_LP24: svfResp(m.a, w, lp, bp, hp); svfResp(m.b, w, l2, b2, h2); h = cxMul(lp, l2); break;
+        case FLT_HP24: svfResp(m.a, w, lp, bp, hp); svfResp(m.b, w, l2, b2, h2); h = cxMul(hp, h2); break;
+        case FLT_BP24: svfResp(m.a, w, lp, bp, hp); svfResp(m.b, w, l2, b2, h2); h = cxMul(cxScale(bp, m.ka), b2); break;
+        case FLT_PEAK: svfResp(m.a, w, lp, bp, hp); h = {lp.re - hp.re, lp.im - hp.im}; break;
+        case FLT_COMBP: case FLT_COMBN: {
+            double ph = 2.0 * 3.14159265358979 * hz / sr * m.cd, sg = t == FLT_COMBP ? m.cg : -m.cg;
+            h = cxDiv({m.cn, 0}, {1.0 - sg * cosf((float)ph), sg * sinf((float)ph)}); break; }
+        case FLT_VOWEL: {
+            Cx sum = {0, 0};
+            const Svf* st[3] = {&m.a, &m.b, &m.c}; const float kk[3] = {m.ka, m.kb, m.kc}, gg[3] = {m.ga, m.gb, m.gc};
+            for (int i = 0; i < 3; i++) { svfResp(*st[i], w, lp, bp, hp); sum = cxAdd(sum, cxScale(bp, kk[i] * gg[i])); }
+            h = cxScale(sum, 2.2); break; }
+        default: break;
+        }
+    }
+    float mag = sqrtf((float)(h.re * h.re + h.im * h.im));
+    return mag < 1e-6 ? -120.0 : 20.0 * log10f(mag);
+}
 
 // --- Glaettung fuer Parameter, die sich waehrend eines Tons aendern ---------------------------
 struct Smooth {

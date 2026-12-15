@@ -5,6 +5,8 @@
 #include "../src/sample.h"
 #include "../src/preset.h"
 #include "../src/text.h"
+#include "../src/dsp.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <vector>
@@ -520,7 +522,71 @@ static void testQueue() {
     Cmd c; CHECK(!q.pop(c), "leere Queue gibt etwas heraus");
 }
 
+
+// Neue Filtertypen: stabil, und jeder tut, was sein Name sagt
+static float fltRms(FltType t, float fc, float q, float sigHz, bool noise = false) {
+    static float buf[MultiFlt::CN];
+    MultiFlt m; m.cb = buf; m.reset();
+    const float sr = 48000.0f; m.set(t, fc, q, sr);
+    double e = 0; uint32_t r = 12345;
+    for (int i = 0; i < 48000; i++) {
+        float x;
+        if (noise) { r = r * 1664525u + 1013904223u; x = (float)((int32_t)r) / 2147483648.0f; }
+        else x = sinf(6.2831853f * sigHz * i / sr);
+        float y = m.run(x, t);
+        if (i > 4800) e += (double)y * y;
+    }
+    return (float)sqrt(e / (48000 - 4801));
+}
+static void testFilters() {
+    curCase = "Filter";
+    CHECK(PARAMS[paramFind("trk.flt.type")].hi == FLT_N - 1, "TYPE reicht nicht bis zum letzten Filter");
+    for (int t = 0; t < FLT_N; t++)
+        for (float q : {0.7f, 6.0f, 11.7f})
+            if (fltMulti((FltType)t))
+            for (float fc : {20.0f, 300.0f, 5000.0f, 22000.0f}) {
+                float v = fltRms((FltType)t, fc, q, 0, true);
+                CHECK(v == v && v < 6.0f, "%s q=%.1f fc=%.0f laeuft weg: %f", fltTypeName(t), q, fc, v);
+            }
+    // 24 dB: zwei Oktaven ueber der Eckfrequenz deutlich leiser als 12 dB
+    float lp12, lp24;
+    { Svf a; a.set(500, 0.707f, 48000); double e = 0; for (int i = 0; i < 48000; i++) { float y = a.run(sinf(6.2831853f * 2000 * i / 48000.0f), FLT_LP); if (i > 4800) e += y * y; } lp12 = (float)sqrt(e / 43199); }
+    lp24 = fltRms(FLT_LP24, 500, 0.707f, 2000);
+    CHECK(lp24 < lp12 * 0.3f, "LP24 daempft nicht staerker als LP12: %f gegen %f", lp24, lp12);
+    CHECK(fltRms(FLT_LP24, 500, 0.707f, 100) > 0.6f, "LP24 laesst den Bass nicht durch");
+    CHECK(fltRms(FLT_HP24, 2000, 0.707f, 200) < 0.01f && fltRms(FLT_HP24, 500, 0.707f, 4000) > 0.6f, "HP24 trennt nicht");
+    CHECK(fltRms(FLT_BP24, 1000, 3, 1000) > 0.4f && fltRms(FLT_BP24, 1000, 3, 100) < 0.05f, "BP24 trennt nicht");
+    CHECK(fltRms(FLT_PEAK, 1000, 8, 1000) > fltRms(FLT_PEAK, 1000, 8, 3000) * 3, "PEAK hebt seine Frequenz nicht hervor");
+    // Kamm: Grundton bei FREQ verstaerkt, halber Abstand (COMB+) ausgeloescht
+    CHECK(fltRms(FLT_COMBP, 200, 11, 200) > fltRms(FLT_COMBP, 200, 11, 300) * 3, "COMB+ verstaerkt seinen Ton nicht");
+    CHECK(fltRms(FLT_COMBN, 200, 11, 100) > fltRms(FLT_COMBN, 200, 11, 200) * 3, "COMB- hat keine Spitze bei der halben Frequenz");
+    // Vokal: A hat Energie bei 730 Hz, I bei 2290 Hz
+    float fA = 20.0f, fI = 20.0f * exp2f(9.97f * 2.0f / 4.0f);
+    CHECK(fltRms(FLT_VOWEL, fA, 3, 730) > fltRms(FLT_VOWEL, fA, 3, 2290) * 1.5f, "VOWEL A hat keinen ersten Formanten bei 730 Hz");
+    CHECK(fltRms(FLT_VOWEL, fI, 3, 2290) > fltRms(FLT_VOWEL, fI, 3, 730) * 1.5f, "VOWEL I hat keinen zweiten Formanten bei 2290 Hz");
+    char n[32]; paramText(PARAMS[paramFind("trk.flt.type")], 11, n, sizeof n);
+    CHECK(!strcmp(n, "VOWEL"), "TYPE 11 heisst nicht VOWEL: %s", n);
+    // Die Kurve fuer die Oberflaeche: LP24 faellt doppelt so steil wie LP12, Resonanz hebt die Ecke
+    float d12 = (float)fltResponseDb(FLT_LP, 500, 0.707f, 4000, 48000), d24 = (float)fltResponseDb(FLT_LP24, 500, 0.707f, 4000, 48000);
+    CHECK(d12 < -30 && d24 < d12 * 1.7f, "Kurve LP12/LP24 falsch: %.1f / %.1f dB", d12, d24);
+    CHECK(fltResponseDb(FLT_LP, 1000, 8, 1000, 48000) > 15, "Resonanz hebt die Kurve nicht");
+    CHECK(fabs(fltResponseDb(FLT_HP24, 500, 0.707f, 8000, 48000)) < 1.0, "HP24 laesst die Hoehen nicht durch");
+    // Kurve und Klang passen zusammen: gemessener Pegel gegen berechneten, je Typ bei einer Frequenz
+    for (int t = 0; t < FLT_N; t++) {
+        if (t == FLT_LADDER) continue;                    // die Ladder saettigt schon bei Vollpegel
+        float meas = 20.0f * log10f(fltRms((FltType)t, 800, 3, 1200) * 1.41421f + 1e-6f);
+        float calc = (float)fltResponseDb((FltType)t, 800, 3, 1200, 48000);
+        if (!fltMulti((FltType)t)) {                       // LP/HP/BP/NOTCH: einstufig ueber Svf
+            Svf a; a.set(800, 3, 48000); double e = 0;
+            for (int i = 0; i < 48000; i++) { float y = a.run(sinf(6.2831853f * 1200 * i / 48000.0f), (FltType)t); if (i > 4800) e += y * y; }
+            meas = 20.0f * log10f((float)sqrt(e / 43199) * 1.41421f + 1e-6f);
+        }
+        CHECK(fabsf(meas - calc) < 1.5f, "%s: Kurve %.1f dB, gemessen %.1f dB", fltTypeName(t), calc, meas);
+    }
+}
+
 int main() {
+    testFilters();
     testDoc();
     testDenseProject();
     testWorstCaseProject();

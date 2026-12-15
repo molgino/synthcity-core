@@ -145,7 +145,7 @@ static constexpr ParamDef PARAMS[] = {
     // --- Spur: Filter ---
     {"trk.flt.freq", "FREQ",   PS_TRACK,  PK_NUM,     0, 127, 127, "Hz",  PF_LOCK | PF_MOD},
     {"trk.flt.reso", "RESO",   PS_TRACK,  PK_NUM,     0, 127,   0, "",    PF_LOCK | PF_MOD},
-    {"trk.flt.type", "TYPE",   PS_TRACK,  PK_ENUM,    0,  10,   0, "",    PF_LOCK},
+    {"trk.flt.type", "TYPE",   PS_TRACK,  PK_ENUM,    0,  11,   0, "",    PF_LOCK},
     {"trk.flt.env",  "ENV",    PS_TRACK,  PK_BIP,     0, 127,  64, "",    PF_LOCK | PF_MOD},
     // Base-Width: ein Hochpass (BASE) und ein Tiefpass WIDTH Oktaven darueber, hinter dem Filter.
     {"trk.bw.base",  "BASE",   PS_TRACK,  PK_NUM,     0, 127,   0, "Hz",  PF_LOCK | PF_MOD},
