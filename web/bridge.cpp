@@ -535,6 +535,8 @@ float scSmpRate(int i)    { return (i >= 0 && i < SMP_SLOTS) ? gEng.pool.s[i].ra
 int   scSmpLoop(int i)    { return (i >= 0 && i < SMP_SLOTS) ? gEng.pool.s[i].loop : 0; }
 const char* scSmpName(int i) { return (i >= 0 && i < SMP_SLOTS) ? gEng.pool.s[i].name : ""; }
 int   scSmpFree()         { return gEng.pool.freeFrames(); }
+int   scSmpPoolSize()     { return SMP_POOL; }
+int   scSmpPoolLive()     { return gEng.pool.liveValues(); }
 int   scSmpWanted(int i)  { return gEng.pool.wanted(i) ? 1 : 0; }
 int   scSmpCh(int i)      { return (i >= 0 && i < SMP_SLOTS) ? gEng.pool.s[i].ch : 1; }
 // Zeiger auf die Samples selbst - die Oberflaeche liest sie zurueck, um sie dem Audio-Faden
@@ -544,7 +546,9 @@ const float* scSmpData(int i) {
 }
 void  scSmpClear()        { gEng.recStop(); gEng.pool.clear(); }
 int   scSmpSet(int slot, const float* d, int n, float rate, const char* name, int loop, int ch) {
-    return gEng.pool.set(slot, d, n, rate, name, loop != 0, ch) ? 1 : 0;
+    if (gEng.pool.set(slot, d, n, rate, name, loop != 0, ch)) return 1;
+    // Voll? Erst die Reste ersetzter Klaenge zurueckholen, dann noch einmal.
+    return gEng.compactPool() && gEng.pool.set(slot, d, n, rate, name, loop != 0, ch) ? 1 : 0;
 }
 // Ausschnitt und Schleife, samplegenau.
 int   scSmpA(int i)  { return (i >= 0 && i < SMP_SLOTS) ? gEng.pool.s[i].a : 0; }

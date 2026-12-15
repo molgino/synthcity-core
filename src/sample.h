@@ -8,7 +8,7 @@
 #include <math.h>
 #include "doc.h"
 
-enum { SMP_SLOTS = 64, SMP_POOL = 1 << 21, SMP_NAME = 24, SMP_SLICES = 64 };   // 2 Mio. Samples = rund 44 s
+enum { SMP_SLOTS = 64, SMP_POOL = 1 << 23, SMP_NAME = 24, SMP_SLICES = 64 };   // 8 Mio. Werte = rund 3 min mono / 1,5 min stereo
 
 // Run once while importing audio, outside render(). The envelope correlation searches
 // for repeated onsets. Short or unpitched one-shots can have no useful estimate.
@@ -242,6 +242,32 @@ struct SamplePool {
         return at;
     }
     int freeFrames() const { return SMP_POOL - used; }
+    // Wie viel wirklich belegt ist - ohne die Reste ersetzter oder geloeschter Klaenge.
+    int liveValues() const {
+        int sum = 0;
+        for (int i = 0; i < SMP_SLOTS; i++) if (s[i].n > 0) sum += s[i].n * s[i].ch;
+        return sum;
+    }
+    // Die belegten Plaetze dicht nach vorn schieben: was ersetzte oder geloeschte Klaenge
+    // liegen liessen, wird wieder frei. Ohne Hilfsspeicher - nach Lage sortiert, wandert jeder
+    // Klang nur nach vorn, und memmove vertraegt Ueberlappung.
+    void compact() {
+        int order[SMP_SLOTS], n = 0;
+        for (int i = 0; i < SMP_SLOTS; i++) if (s[i].n > 0) order[n++] = i;
+        for (int i = 1; i < n; i++)
+            for (int j = i; j > 0 && s[order[j - 1]].at > s[order[j]].at; j--) {
+                const int t = order[j]; order[j] = order[j - 1]; order[j - 1] = t;
+            }
+        int dst = 0;
+        for (int k = 0; k < n; k++) {
+            Slot& sl = s[order[k]];
+            const int len = sl.n * sl.ch;
+            if (sl.at != dst) memmove(data + dst, data + sl.at, (size_t)len * sizeof(float));
+            sl.at = dst;
+            dst += len;
+        }
+        used = dst;
+    }
 
     // Ein Platz, dessen Name bekannt ist, dessen Klang aber fehlt: das Projekt verlangt ihn.
     bool wanted(int i) const { return i >= 0 && i < SMP_SLOTS && s[i].n <= 0 && s[i].name[0]; }

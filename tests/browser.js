@@ -120,6 +120,14 @@ async function R(p, id) {
   chk((await p.evaluate(() => document.querySelector('.row[data-g]') && [...document.querySelectorAll('.row')].find(r => r.querySelector('small').textContent === 'trk.smp').dataset.g)) === 'Quelle', 'SAMPLE steht nicht bei QUELLE');
   chk((await p.locator('.row .v').first().textContent()).trim().length > 0, 'kein Anzeigetext');
 
+  grp('Textfelder: kein Zoom am iPhone, Platz im Sample-Vorrat');
+  {
+    // Unter 16 px zoomt Safari beim Tippen hinein und nicht wieder heraus.
+    const klein = await p.evaluate(() => [...document.querySelectorAll('input:not([type=range]):not([type=file]), select, textarea')]
+      .filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).map(e => e.id || e.tagName));
+    chk(!klein.length, 'Textfelder unter 16 px: ' + klein.join(','));
+  }
+
   grp('Mute trifft und schaltet - auch bei schnellen Tipps');
   const m = await p.locator('.trk').first().locator('.m').boundingBox();
   chk(m.height >= 40 && m.width >= 28, 'der Mute-Knopf ist zu klein zum Treffen');

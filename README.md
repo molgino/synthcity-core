@@ -384,8 +384,12 @@ deshalb absichtlich **vor** dem Start stumm und misst danach den Pegel.
 
 ## Der Sampler
 
-Der Vorrat ist **ein** Speicherblock mit 64 Plätzen (rund 44 Sekunden). Geladen wird außerhalb
-des Audio-Threads, gelesen wird dort nur — die Regel aus Meilenstein 1 gilt auch hier.
+Der Vorrat ist **ein** Speicherblock mit 64 Plätzen (8 Mio. Werte: rund 3 Minuten mono bzw.
+1,5 Minuten stereo bei 44,1/48 kHz). Geladen wird außerhalb des Audio-Threads, gelesen wird
+dort nur — die Regel aus Meilenstein 1 gilt auch hier. Ersetzte oder gelöschte Klänge lassen
+ihren Bereich liegen; ist der Block voll, schiebt `SamplePool::compact()` die belegten Plätze
+dicht zusammen (`Engine::compactPool()` schneidet dabei gerade spielende Samples ab und läuft
+nie während einer Aufnahme).
 
 Entscheidend ist, dass der Platz ein ganz normaler **lockbarer** Spurparameter ist (`trk.smp`):
 jeder Step kann ein anderes Sample anschlagen, ohne dass der Sampler dafür etwas Eigenes braucht.
