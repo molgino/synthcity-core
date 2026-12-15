@@ -80,6 +80,10 @@ struct Voice {
     MState   ms;
     Svf      flt, fltR;         // der zweite nur fuer Stereo-Quellen
     Ladder   lad, ladR;         // Filtertyp LADDER
+    MultiFlt mf, mfR;           // LP24 ... VOWEL (Typen ab FLT_LP24)
+    float    combL[MultiFlt::CN] = {}, combR[MultiFlt::CN] = {};   // Kamm-Puffer
+    bool     combClean = false;
+    static bool combTypes(FltType t) { return t == FLT_COMBP || t == FLT_COMBN; }
     Svf      bwHp, bwLp, bwHpR, bwLpR;   // Base-Width hinter dem Filter
     bool     bwOn = false;
     Env      env, filterEnv;
@@ -144,6 +148,10 @@ struct Voice {
         liveFollow(live);
         const Slots& s = S();
         flt.reset(); fltR.reset(); lad.reset(); ladR.reset();
+        mf.cb = combL; mfR.cb = combR;
+        // Der Kamm-Puffer (16 KB je Kanal und Stimme) wird erst geleert, wenn ein Kamm ihn braucht.
+        mf.a.reset(); mf.b.reset(); mf.c.reset(); mfR.a.reset(); mfR.b.reset(); mfR.c.reset();
+        combClean = false;
         bwHp.reset(); bwLp.reset(); bwHpR.reset(); bwLpR.reset();
         env.setup(pTime(pf[s.atk]), pTime(pf[s.dec]), pLevel(pf[s.sus]), pTime(pf[s.rel]), sr);
         env.kill(); env.gate();
@@ -289,6 +297,10 @@ struct Voice {
                     if (fc != cFc || q != cQ || (int)ft != cFt || sr != cSr) {
                         cFc = fc; cQ = q; cFt = (int)ft; cSr = sr;
                         if (ft == FLT_LADDER) { lad.set(fc, q, sr); ladR.G = lad.G; ladR.k = lad.k; }
+                        else if (fltMulti(ft)) {
+                            if (combTypes(ft) && !combClean) { mf.reset(); mfR.reset(); combClean = true; }
+                            mf.set(ft, fc, q, sr); if (st) mfR.coefFrom(mf);
+                        }
                         else {
                             flt.set(fc, q, sr);
                             if (st) { fltR.a1 = flt.a1; fltR.a2 = flt.a2; fltR.a3 = flt.a3; fltR.k = flt.k; }
@@ -306,12 +318,12 @@ struct Voice {
                 if (weigh) egs[i] = eg;
                 float xl, xr;
                 if (st) {
-                    float l = ft == FLT_LADDER ? lad.run(buf[i]) : flt.run(buf[i], ft);
-                    float r = ft == FLT_LADDER ? ladR.run(bufR[i]) : fltR.run(bufR[i], ft);
+                    float l = ft == FLT_LADDER ? lad.run(buf[i]) : fltMulti(ft) ? mf.run(buf[i], ft) : flt.run(buf[i], ft);
+                    float r = ft == FLT_LADDER ? ladR.run(bufR[i]) : fltMulti(ft) ? mfR.run(bufR[i], ft) : fltR.run(bufR[i], ft);
                     if (bwOn) { l = bwLp.run(bwHp.run(l, FLT_HP), FLT_LP); r = bwLpR.run(bwHpR.run(r, FLT_HP), FLT_LP); }
                     xl = l * eg * panL; xr = r * eg * panR;
                 } else {
-                    float x = ft == FLT_LADDER ? lad.run(buf[i]) : flt.run(buf[i], ft);
+                    float x = ft == FLT_LADDER ? lad.run(buf[i]) : fltMulti(ft) ? mf.run(buf[i], ft) : flt.run(buf[i], ft);
                     if (bwOn) x = bwLp.run(bwHp.run(x, FLT_HP), FLT_LP);
                     x *= eg; xl = x * panL; xr = x * panR;
                 }

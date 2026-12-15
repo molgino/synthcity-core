@@ -51,7 +51,7 @@ const grp = n => console.log('- ' + n);
 
   grp('Auswahlwerte heissen wie ihre Bedeutung, nicht wie ihr Index');
   chk(str(x.scParamText(idxOf('trk.machine'), 0, -1)) === 'POLY', 'ENGINE zeigt keinen Namen');
-  chk(str(x.scParamText(idxOf('trk.flt.type'), 0, -1)) === 'LOWPASS', 'Filtertyp zeigt keinen Namen');
+  chk(str(x.scParamText(idxOf('trk.flt.type'), 0, -1)) === 'LP 12', 'Filtertyp zeigt keinen Namen');
   chk(str(x.scParamText(idxOf('trk.cond'), 0, -1)) === '--', 'COND 0 ist nicht leer');
   chk(x.scEnumCount(idxOf('trk.cond')) > 50, 'zu wenige Bedingungen zur Auswahl');
   chk(x.scEnumCount(idxOf('trk.machine')) === 4, 'Machine-Liste falsch lang');

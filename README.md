@@ -231,8 +231,13 @@ Machine, unbenutzte blendet die Oberfläche aus. Belegt so, dass **alte Projekte
   Tempo mitsamt der Tonhöhe an, **TIME** nutzt WSOLA und hält die Tonhöhe. **SAMPLE BPM**
   bestimmt das Ausgangstempo. Jeder Slice dauert im Projekttempo den entsprechenden Anteil.
 - Regler mit festen Stufen (LOOP, REVERSE, WARP, PLAY MODE, FOLLOW, FM ALGO, RATIO) öffnen eine Liste.
-- **Filtertyp LADDER 24:** vier TPT-Einpoler mit Rückkopplung und Sättigung im Eingang — der
-  analoge 24-dB-Tiefpass, stabil bis zur Selbstoszillation.
+- **Zwölf Filtertypen**, in der Auswahl nach Art gruppiert und je mit einer kleinen Kurve:
+  LP 12, LP 24, LADDER (vier TPT-Einpoler mit Rückkopplung und Sättigung, stabil bis zur
+  Selbstoszillation), HP 12, HP 24, BP 12, BP 24, PEAK, NOTCH, COMB + / COMB − (FREQ = Tonhöhe des
+  Kamms, RESO = Rückkopplung) und VOWEL (drei Formanten, FREQ fährt A-E-I-O-U ab).
+  Die 24-dB-Typen sind zwei SVF-Stufen, die Resonanz sitzt nur in der zweiten.
+- **Frequenzgang** im Reiter FLTR (Web) und im Filter-Detail am R36S (SELECT + X): gerechnet aus
+  denselben Koeffizienten wie der Klang (`fltResponseDb`), ein Test vergleicht Kurve und Messung.
 - **Base-Width** auf jeder Spur (Reiter FLTR): BASE = Hochpass, WIDTH = Tiefpass so viele Oktaven
   darüber; beides lockbar und modulierbar.
 

@@ -192,6 +192,20 @@ async function R(p, id) {
   chk(await p.locator('.pad.on').count() === anVorher, 'ein Step laesst sich nicht loeschen');
   chk(await p.locator('.pad.now').count() === 1, 'der Zeiger laeuft nicht mit');
 
+  grp('Filter: Frequenzgang, Huellkurve je einmal, zwoelf Typen');
+  {
+    await p.locator('.ptab', {hasText: 'FLTR'}).tap(); await p.waitForTimeout(300);
+    const bilder = await p.evaluate(() => [...document.querySelectorAll('.graph[data-g="Filter"]')].map(d => d.dataset.graph).join(','));
+    chk(bilder === 'fresp,filter', 'FLTR zeigt nicht genau Frequenzgang + Huellkurve: ' + bilder);
+    const typ = await R(p, 'trk.flt.type');
+    await typ.tap(); await p.waitForTimeout(250);
+    chk(await p.locator('#pickList button').count() === 12, 'nicht zwoelf Filtertypen: ' + await p.locator('#pickList button').count());
+    chk(await p.locator('#pickList canvas.ficon').count() === 12, 'nicht jeder Filtertyp hat seine Kurve');
+    chk(!/trk\./.test(await p.locator('#pickTitle').textContent()), 'die Auswahl zeigt die interne Kennung');
+    await p.locator('#pickList button', {hasText: 'LP 12'}).tap(); await p.waitForTimeout(200);
+    await p.locator('.ptab', {hasText: 'TRIG'}).tap(); await p.waitForTimeout(200);
+  }
+
   grp('Steps malen: ueber die Pads wischen');
   {
     const an = async () => p.evaluate(() => [...document.querySelectorAll('.pad')].map(e => e.classList.contains('on') ? 1 : 0).join(''));
