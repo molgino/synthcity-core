@@ -215,10 +215,27 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 
 /* --- Lock-Band --- */
 .lockbar {
-  display: flex; align-items: center; gap: 8px; padding: 7px 12px;
-  background: var(--lock); color: #230a17; font-size: 11px; font-weight: 700; letter-spacing: .1em;
+  display: flex; align-items: center; gap: 6px; padding: 5px 5px 5px 12px; border-radius: 10px;
+  background: var(--lock); color: #230a17; font-weight: 700; white-space: nowrap;
 }
-.lockbar button { background: #230a17; color: #ffd9ea; border-color: #230a17; min-height: 44px; }
+.lockbar .lockid { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.05; overflow: hidden; }
+.lockbar .lockid small { font-size: 9px; letter-spacing: .18em; opacity: .7; }
+.lockbar .lockid b { font-size: 15px; letter-spacing: .06em; overflow: hidden; text-overflow: ellipsis; }
+.lockbar button { flex: none; min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 8px; font-size: 12px;
+                  background: rgba(35, 10, 23, .14); color: #230a17; border: none; letter-spacing: .06em; }
+.lockbar .locknav { flex: none; display: flex; border-radius: 8px; overflow: hidden; }
+.lockbar .locknav button { border-radius: 0; }
+.lockbar .locknav button + button { border-left: 1px solid rgba(35, 10, 23, .2); }
+.lockbar #lockDone { background: #230a17; color: #ffd9ea; padding: 0 14px; font-size: 13px; }
+.lockbar #lockDone::first-letter { font-size: 18px; }
+.lockbar button:active { filter: brightness(.85); }
+.lockbar .lockid i { font-style: normal; }
+/* Das Band richtet sich nach der Spalte, nicht nach dem Bildschirm: erst faellt das Wort DONE weg,
+   dann LOCK und STEP - die 44-pt-Knoepfe bleiben, und nichts ragt ueber den Rand. */
+.pads { container-type: inline-size; min-width: 0; }
+@container (max-width: 330px) { .lockbar #lockDone span { display: none; } .lockbar #lockDone { padding: 0 12px; } }
+@container (max-width: 250px) { .lockbar { gap: 4px; padding-left: 10px; } .lockbar .lockid small, .lockbar .lockid i { display: none; }
+                                .lockbar .lockid b { font-size: 18px; } }
 
 /* --- Performance-Leiste unten --- */
 footer {
@@ -388,6 +405,12 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
       border-radius: 4px; padding: 1px 5px; background: var(--raised); color: var(--fg); }
 .setfoot { text-align: center; }
 #setBtn svg { display: block; }
+/* Kurze Meldung unten ueber der Leiste - verschwindet nach 2,5 s von selbst. */
+#toast { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  z-index: 50; max-width: min(92vw, 420px); padding: 10px 14px; border-radius: 8px; background: var(--lock); color: #230a17;
+  font-size: 13px; font-weight: 700; letter-spacing: .04em; text-align: center; pointer-events: none;
+  opacity: 0; transition: opacity .15s; }
+#toast.on { opacity: 1; }
 .err { padding: 14px; color: var(--lock); font-size: 13px; line-height: 1.6; }
 
 @media (max-width: 560px) {
@@ -508,12 +531,13 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
     <div class="work">
       <div class="pads">
         <div class="lockbar" id="lockbar" hidden>
-          <span id="lockTxt">LOCK &middot; STEP 1</span>
-          <button class="tiny" id="lockPrev">&#9664;</button>
-          <button class="tiny" id="lockNext">&#9654;</button>
-          <button class="tiny" id="lockMore" aria-label="Copy step">&middot;&middot;&middot;</button>
-          <div class="spacer"></div>
-          <button class="tiny" id="lockDone">DONE</button>
+          <span class="lockid"><small>LOCK</small><b id="lockTxt">STEP 1</b></span>
+          <span class="locknav">
+            <button class="tiny" id="lockPrev" aria-label="Previous trig">&#9664;</button>
+            <button class="tiny" id="lockNext" aria-label="Next trig">&#9654;</button>
+          </span>
+          <button class="tiny" id="lockMore" aria-label="Step menu">&middot;&middot;&middot;</button>
+          <button class="tiny" id="lockDone" aria-label="Done">&#10003;<span> DONE</span></button>
         </div>
         <div class="pats" id="pats"></div>
         <div class="selbar" id="selbar" hidden>
@@ -573,6 +597,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   </div>
 </dialog>
 
+<div id="toast" role="status" aria-live="polite"></div>
 <dialog id="fine">
   <div class="dlg">
     <div class="lbl" id="fineTitle">Value</div>
@@ -1141,6 +1166,15 @@ function buildPats() {
     box.appendChild(d);
   }
 }
+// Den Klick nach einem Pad-Druck verschlucken, wenn er nicht mehr auf den Pads landet.
+function padKlickWeg(x, y) {
+  const bis = performance.now() + 500;
+  const h = e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 24) return;   // ein anderer Tipp: nicht anfassen
+                   document.removeEventListener('click', h, true);
+                   if (performance.now() < bis && !el('pads').contains(e.target)) { e.stopPropagation(); e.preventDefault(); } };
+  document.addEventListener('click', h, true);
+  setTimeout(() => document.removeEventListener('click', h, true), 600);
+}
 // Den naechsten Klick (binnen 500 ms) verschlucken - fuer Bedienelemente, die beim Abheben
 // verschwinden und dabei etwas anderes unter den Finger schieben.
 function schluckKlick() {
@@ -1240,7 +1274,10 @@ function padsInit() {
   const g = el('pads');
   g.addEventListener('pointerdown', e => {
     const p = e.target.closest && e.target.closest('.pad');
-    if (!p || padTouch.id !== null) return;
+    if (!p) return;
+    // Hing noch ein alter Druck (pointerup nie angekommen, etwa weil der Browser die
+    // Beruehrung uebernommen hat), gilt ab jetzt der neue - sonst reagieren die Pads nie mehr.
+    if (padTouch.id !== null) padPressEnd();
     const s = +p.dataset.s;
     Object.assign(padTouch, {id: e.pointerId, s0: s, moved: false, x0: e.clientX, y0: e.clientY, paint: -1, done: new Set()});
     try { g.setPointerCapture(e.pointerId); } catch (err) {}
@@ -1269,6 +1306,9 @@ function padsInit() {
   const ende = e => {
     if (e.pointerId !== padTouch.id) return;
     padTouch.id = null;
+    // Der Klick, den der Browser nach dem Abheben schickt, gehoert zum Pad. Hat sich das Layout
+    // inzwischen verschoben (Lock-Band auf/zu), traefe er sonst SEL oder die Kopfzeile darunter.
+    if (e.type === 'pointerup') padKlickWeg(e.clientX, e.clientY);
     const s = padTouch.s0, offen = padTouch.timer !== null;
     padPressEnd();
     if (padTouch.paint >= 0) { padTouch.paint = -1; return; }   // gemalt: fertig
@@ -1284,14 +1324,19 @@ function padsInit() {
   };
   g.addEventListener('pointerup', ende);
   g.addEventListener('pointercancel', ende);
+  g.addEventListener('lostpointercapture', e => { if (e.pointerId === padTouch.id) { padTouch.id = null; padTouch.paint = -1; padPressEnd(); } });
 }
 padsInit();
+// Fuer die Tests: Zustand des Lock-Modus und des Pad-Drucks
+window.synthcityLock = () => ({step: lockStep, press: padTouch.id, timer: padTouch.timer !== null, moved: padTouch.moved, sel: !!(selx.on || selx.shift)});
 
 function buildPads() {
   const g = el('pads');
   g.innerHTML = '';
   g.style.setProperty('--c', HUE[sel]);
   const seiten = Math.ceil(X.scTrackLen(sel) / 16);
+  // Spur kuerzer geworden oder anderes Pattern: der gehaltene Step ist weg - Lock-Modus zu
+  if (lockStep >= X.scTrackLen(sel)) { lockStep = -1; el('lockbar').hidden = true; setTimeout(buildParams, 0); }
   if (page >= seiten) page = Math.max(0, seiten - 1);
   for (let i = 0; i < 16; i++) {
     const s = page * 16 + i;                           // der Step, den dieses Pad zeigt
@@ -1324,8 +1369,11 @@ function clearLocks(s) {
 function openLock(s) {
   if (sceneEdit >= 0) closeScene();
   lockStep = s;
+  // Der Step steht auf einer anderen Page (lange Spur, TRIG \u25c0\u25b6): diese Page zeigen,
+  // sonst bearbeitet man einen Step, den man nicht sieht.
+  if (Math.floor(s / 16) !== page) { page = Math.floor(s / 16); buildPads(); }
   el('lockbar').hidden = false;
-  el('lockTxt').textContent = `LOCK \u00b7 STEP ${s + 1}`;
+  el('lockTxt').innerHTML = `<i>STEP </i>${s + 1}`;
   buildParams();
 }
 function closeLock() { lockStep = -1; el('lockbar').hidden = true; buildParams(); }
@@ -1528,10 +1576,22 @@ const valueOf = p => {
   }
   return {v: echt(X.scGet(sel, p.slot)), locked: false};
 };
+let toastT = 0;
+function toast(msg) {
+  const t = el('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2500);
+}
+// Ein Step haelt hoechstens scMaxLocks() verschiedene Regler. Vorher wurde ein weiterer Lock
+// stillschweigend verworfen - der Lock-Modus "ging nicht mehr". Jetzt: Meldung, nichts aendern.
+function lockFull(t, s, slot) {
+  if (X.scLockGet(t, s, slot) !== -32768 || X.scNLocks(t, s) < X.scMaxLocks()) return false;
+  toast('Step ' + (s + 1) + ' has ' + X.scMaxLocks() + ' locks \u2013 clear one (\u2715) first');
+  return true;
+}
 function writeValue(p, v) {
   v = Math.max(p.lo, Math.min(p.hi, Math.round(v)));
   if (p.scope !== 1) {
-    if (sel === FXT && lockStep >= 0 && !masterSetting(p)) cmd('scLockSet', FXT, lockStep, p.slot, v, 0);
+    if (sel === FXT && lockStep >= 0 && !masterSetting(p)) { if (!lockFull(FXT, lockStep, p.slot)) cmd('scLockSet', FXT, lockStep, p.slot, v, 0); }
     else cmd('scSet', -1, p.slot, v);
     return;
   }
@@ -1542,6 +1602,7 @@ function writeValue(p, v) {
   }
   if (sceneEdit >= 0) { cmd('scSceneSet', sceneEdit, sel, p.slot, v); return; }
   if (lockStep >= 0) {
+    if (lockFull(sel, lockStep, p.slot)) return;
     if (!X.scStepGet(sel, lockStep)) cmd('scStepSet', sel, lockStep, 2);  // trigless: nur Werte
     cmd('scLockSet', sel, lockStep, p.slot, v, 0);
   } else cmd('scSet', sel, p.slot, v);
@@ -1730,7 +1791,7 @@ function openFineParam(p) {
   const lockMode = !insert && !masterSetting(p) && lockStep >= 0 && (!projekt || sel === FXT), sceneMode = !insert && sceneEdit >= 0 && !projekt;
   openFine({
     title: rowName(p) + (sceneMode ? '  \u00b7  SCENE ' + 'AB'[sceneEdit]
-                                   : lockMode ? '  \u00b7  LOCK STEP ' + (lockStep + 1) : '') + '   ' + p.id,
+                                   : lockMode ? '  \u00b7  LOCK STEP ' + (lockStep + 1) : ''),
     lo: istBpm ? 30 : istNt ? p.lo + 1 : p.lo, hi: p.hi,
     anchor: istBpm ? sampleBpmAnchor : null,
     get: () => valueOf(p).v,

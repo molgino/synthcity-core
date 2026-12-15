@@ -585,7 +585,21 @@ static void testFilters() {
     }
 }
 
+// Ein Step nimmt NLOCKS verschiedene Locks; der naechste wird abgelehnt (nicht still verschluckt),
+// und ein schon vorhandener laesst sich auch auf einem vollen Step weiter aendern.
+static void testLockLimit() {
+    curCase = "Lock-Grenze";
+    CHECK(NLOCKS >= 24, "nur %d Locks je Step", (int)NLOCKS);
+    Step st{};
+    int n = 0, slot = 0;
+    for (; slot < 200 && n < NLOCKS; slot++) if (st.setLock(slot, 10, 1)) n++;
+    CHECK(n == NLOCKS, "nur %d von %d Locks gesetzt", n, (int)NLOCKS);
+    CHECK(!st.setLock(slot + 1, 10, 1), "ein Lock ueber der Grenze wurde angenommen");
+    CHECK(st.setLock(0, 42, 1), "ein vorhandener Lock laesst sich auf einem vollen Step nicht aendern");
+}
+
 int main() {
+    testLockLimit();
     testFilters();
     testDoc();
     testDenseProject();

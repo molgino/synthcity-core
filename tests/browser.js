@@ -1102,6 +1102,40 @@ async function R(p, id) {
     await ctx.close();
   }
 
+  grp('Lock-Modus am Handy: Halten, DONE, wieder Halten');
+  // Gemeldet: der Lock-Modus ging "manchmal nicht mehr". Das Halten oeffnet das Lock-Band, das
+  // schiebt alles nach unten, und der Klick nach dem Abheben traf dann SEL - ab da waehlte jedes
+  // Halten Steps aus, statt zu locken. Darum echte Touch-Ereignisse, wie am Handy.
+  for (const name of ['iPhone 13', 'iPhone SE', 'iPhone 13 landscape']) {
+    const c3 = await b.newContext({...devices[name]});
+    const q = await c3.newPage();
+    await q.goto(url); await q.waitForTimeout(1000);
+    const cdp = await c3.newCDPSession(q);
+    const halte = async (sel, ms) => {
+      const bb = await q.locator(sel).first().boundingBox(); const pt = {x: bb.x + bb.width / 2, y: bb.y + bb.height / 2};
+      await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [pt]}); await q.waitForTimeout(ms);
+      await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}); await q.waitForTimeout(400);
+    };
+    const st = () => q.evaluate(() => window.synthcityLock());
+    for (let i = 2; i < 6; i++) {
+      await halte('.pad >> nth=' + i, 600);
+      const z = await st();
+      chk(z.step === i && !z.sel, name + ': Halten auf Step ' + (i + 1) + ' oeffnet den Lock-Modus nicht: ' + JSON.stringify(z));
+      if (z.step !== i) break;
+      if (i === 2) {
+        const bar = await q.evaluate(() => { const l = document.getElementById('lockbar'), r = l.getBoundingClientRect();
+          return {over: l.scrollWidth - l.clientWidth, right: r.right, vw: innerWidth,
+                  klein: [...l.querySelectorAll('button')].filter(x => x.getBoundingClientRect().height < 43.5).map(x => x.id)}; });
+        chk(bar.over <= 1 && bar.right <= bar.vw + 0.5, name + ': das Lock-Band ragt ueber den Rand: ' + JSON.stringify(bar));
+        chk(bar.klein.length === 0, name + ': zu kleine Knoepfe im Lock-Band: ' + bar.klein.join(','));
+      }
+      await halte('#lockDone', 60);
+      const y = await st();
+      chk(y.step === -1 && !y.sel, name + ': DONE schliesst nicht sauber: ' + JSON.stringify(y));
+    }
+    await c3.close();
+  }
+
   grp('Keine Fehler in der Konsole');
   chk(fehler.length === 0, 'Fehler: ' + fehler.join(' | '));
 
