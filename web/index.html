@@ -45,7 +45,7 @@ body {
   padding-left: max(0px, env(safe-area-inset-left, 0px));
   padding-right: max(0px, env(safe-area-inset-right, 0px));
 }
-.lbl { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+.lbl { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
 .val { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 /* --- Kopfzeile --- */
@@ -58,7 +58,7 @@ header {
 .brand span { color: var(--amber); }
 button {
   font-family: var(--font); font-weight: 600; color: var(--fg); background: var(--raised);
-  border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; min-height: 40px;
+  border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; min-height: 44px;
   font-size: 12px; letter-spacing: .08em; cursor: pointer;
 }
 button:active { background: #27333b; }
@@ -67,10 +67,11 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 .spacer { flex: 1; }
 .tempo { display: flex; align-items: center; gap: 6px; }
 .tempo .v { font-family: var(--mono); font-size: 18px; min-width: 46px; text-align: right; }
-.bpmv { background: transparent; border: none; padding: 0 2px; min-height: 40px; color: var(--fg); }
+.bpmv { background: transparent; border: none; padding: 0 2px; min-height: 44px; min-width: 44px; color: var(--fg); }
 .bpmv.eigen { color: var(--amber); }
 #bpmPat.on { background: var(--amber); color: #15100a; border-color: var(--amber); }
-.tiny { min-height: 34px; padding: 0 9px; font-size: 11px; }
+/* Apple: 44 pt ist das Mindestmass fuer alles, was man antippt. */
+.tiny { min-height: 44px; min-width: 44px; padding: 0 9px; font-size: 11px; }
 .klang { display: flex; align-items: center; gap: 5px; font-size: 10px; letter-spacing: .12em;
          color: var(--dim); font-weight: 600; }
 .klang i { width: 7px; height: 7px; border-radius: 50%; background: #39474f; }
@@ -89,7 +90,7 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 .trk {
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   display: flex; align-items: stretch; gap: 6px; padding: 4px 5px 4px 8px;
-  border-bottom: 1px solid var(--line); cursor: pointer; min-height: 48px;
+  border-bottom: 1px solid var(--line); cursor: pointer; min-height: 52px;
   overflow: hidden;                 /* nichts darf unter die Arbeitsflaeche ragen */
 }
 .trk .nm { min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; }
@@ -101,7 +102,7 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 .trk .m {
   /* Am Handy muss man das treffen koennen: volle Zeilenhoehe, nicht 26 Pixel. */
   font-size: 11px; font-weight: 700; color: var(--dim); background: #19222800;
-  border: 1px solid var(--line); border-radius: 5px; width: 30px; min-height: 40px;
+  border: 1px solid var(--line); border-radius: 5px; width: 44px; min-height: 44px;
   align-self: stretch; display: grid; place-items: center; flex: none; padding: 0;
   cursor: pointer; touch-action: manipulation;
 }
@@ -112,8 +113,8 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 /* --- Pattern-Reihe: immer sichtbar, eine Beruehrung entfernt --- */
 .pats { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-bottom: 8px; }
 .pt {
-  min-height: 28px; border-radius: 5px; border: 1px solid var(--line); background: var(--surface);
-  color: #55646d; font-family: var(--mono); font-size: 10px; display: grid; place-items: center;
+  min-height: 44px; border-radius: 5px; border: 1px solid var(--line); background: var(--surface);
+  color: #8696a0; font-family: var(--mono); font-size: 11px; display: grid; place-items: center;
   cursor: pointer; user-select: none;
 }
 .pt.used { color: var(--fg); background: var(--raised); }
@@ -131,7 +132,8 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 .pad {
   position: relative; aspect-ratio: 1; border-radius: 7px; border: 1px solid var(--line);
   background: var(--raised); display: grid; place-items: center; cursor: pointer;
-  font-family: var(--mono); font-size: 11px; color: var(--dim); user-select: none;
+  font-family: var(--mono); font-size: 12px; color: #a9b7bf; user-select: none;
+  min-height: 44px;
 }
 .pad.beat { border-color: #3a4850; }
 .pad.on { background: var(--c); color: #0b0f12; border-color: var(--c); font-weight: 600; }
@@ -148,7 +150,7 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 .trk.insel { box-shadow: inset -3px 0 0 var(--amber); }
 .selbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; margin-bottom: 8px; border-radius: 6px;
   background: var(--amber); color: #15100a; font-size: 11px; font-weight: 700; letter-spacing: .08em; flex-wrap: wrap; }
-.selbar button { background: #15100a; color: #ffe3b0; border-color: #15100a; min-height: 32px; }
+.selbar button { background: #15100a; color: #ffe3b0; border-color: #15100a; min-height: 44px; }
 #selBtn.on { background: var(--amber); color: #15100a; border-color: var(--amber); }
 
 /* --- Regler der gewaehlten Spur --- */
@@ -157,14 +159,14 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 .ptabs { position: sticky; top: 0; z-index: 2; background: var(--panel); display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 8px 8px 6px;
   border-bottom: 1px solid var(--line); }
-.ptab { position: relative; min-height: 34px; padding: 0 4px; font-size: 11px; letter-spacing: .06em;
+.ptab { position: relative; min-height: 44px; padding: 0 4px; font-size: 11px; letter-spacing: .06em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ptab.cur { background: var(--c, var(--amber)); color: #0b0f12; border-color: transparent; }
 .ptab i { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%;
   background: var(--lock); display: none; }
 .ptab.mark i { display: block; }
 .grp { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.grp .chordBtn { min-height: 0; height: 26px; padding: 0 10px; font-size: 11px; line-height: 1;
+.grp .chordBtn { min-height: 44px; padding: 0 10px; font-size: 11px; line-height: 1;
   color: var(--fg); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; }
 .row {
   display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px;
@@ -180,7 +182,8 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 }
 .row.locked .bar { background: var(--lock); }
 .row .nm { font-size: 12px; font-weight: 600; letter-spacing: .06em; }
-.row .nm small { display: block; font-weight: 400; letter-spacing: 0; color: var(--dim); font-size: 10px; font-family: var(--mono); }
+/* Die interne Kennung (trk.note ...) bleibt im DOM fuer Tests und Suche, sagt Spielern aber nichts. */
+.row .nm small { display: none; }
 .row .v { font-family: var(--mono); font-size: 13px; color: var(--fg); }
 .row.locked .v { color: var(--lock); }
 .row .x {
@@ -194,8 +197,8 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
   display: flex; align-items: center; gap: 8px; padding: 7px 12px; margin-bottom: 8px; border-radius: 6px;
   background: var(--scene); color: #1b1030; font-size: 11px; font-weight: 700; letter-spacing: .1em;
 }
-.scenebar button { background: #1b1030; color: #ece2ff; border-color: #1b1030; min-height: 32px; }
-.scn { min-width: 40px; padding: 0 8px; font-family: var(--mono); }
+.scenebar button { background: #1b1030; color: #ece2ff; border-color: #1b1030; min-height: 44px; }
+.scn { min-width: 44px; padding: 0 8px; font-family: var(--mono); }
 .scn.on { background: var(--scene); border-color: var(--scene); color: #1b1030; }
 .scn.has { box-shadow: inset 0 -3px 0 var(--scene); }
 .row.inscene .bar { background: var(--scene); }
@@ -208,7 +211,7 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
   display: flex; align-items: center; gap: 8px; padding: 7px 12px;
   background: var(--lock); color: #230a17; font-size: 11px; font-weight: 700; letter-spacing: .1em;
 }
-.lockbar button { background: #230a17; color: #ffd9ea; border-color: #230a17; min-height: 32px; }
+.lockbar button { background: #230a17; color: #ffd9ea; border-color: #230a17; min-height: 44px; }
 
 /* --- Performance-Leiste unten --- */
 footer {
@@ -259,20 +262,21 @@ footer {
 .semark button.on, #seZero.on, #seLoop.on { background: var(--amber); color: #15100a; border-color: var(--amber); }
 .semark button[data-m=a].on { background: var(--ok); border-color: var(--ok); color: #06231a; }
 .semark button[data-m=b].on { background: var(--lock); border-color: var(--lock); color: #230a17; }
-.padtitle { background: transparent; border: none; padding: 0; min-height: 34px; text-align: left;
+.padtitle { background: transparent; border: none; padding: 0; min-height: 44px; text-align: left;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 12px;
             text-decoration: underline dotted; text-underline-offset: 4px; cursor: pointer; }
 .pages { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-bottom: 6px; }
-.pages button { min-height: 30px; padding: 0; font-family: var(--mono); font-size: 11px; }
+.pages button { min-height: 44px; padding: 0; font-family: var(--mono); font-size: 11px; }
 .pages button.cur { background: var(--fg); color: var(--panel); border-color: var(--fg); }
 .pages button.spielt { box-shadow: inset 0 -3px 0 var(--amber); }
 .sk { display: grid; gap: 6px; }
-.sk h4 { margin: 10px 0 2px; font-size: 10px; letter-spacing: .14em; color: var(--dim); font-weight: 600; }
+.sk h4 { margin: 10px 0 2px; font-size: 11px; letter-spacing: .14em; color: var(--dim); font-weight: 600; }
 .sk .chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.sk .chips button { min-height: 38px; padding: 0 10px; font-size: 12px; font-family: var(--mono); }
+.sk .chips button { min-height: 44px; padding: 0 10px; font-size: 12px; font-family: var(--mono); }
 .sk .chips button.cur { background: var(--amber); color: #15100a; border-color: var(--amber); }
 .sk .zahl { display: grid; grid-template-columns: 1fr 1fr 1.4fr 1fr 1fr; gap: 5px; align-items: center; }
 .sk .zahl span { text-align: center; font-family: var(--mono); font-size: 15px; }
-.sk .zahl button { min-height: 40px; padding: 0; font-family: var(--mono); }
+.sk .zahl button { min-height: 44px; padding: 0; font-family: var(--mono); }
 .finev { font-size: 34px; text-align: center; padding: 10px 0 2px; color: var(--fg); }
 .finebtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .finebtns button { min-height: 56px; font-size: 15px; font-family: var(--mono); padding: 0 4px; min-width: 0; }
@@ -281,10 +285,10 @@ footer {
 .songrow { display: grid; grid-template-columns: 30px 44px 34px repeat(8, minmax(0, 1fr)); gap: 3px; align-items: stretch; }
 .songhead { position: sticky; top: 0; background: var(--panel); z-index: 1; font-size: 10px; color: var(--dim); }
 .songhead span { text-align: center; font-family: var(--mono); padding: 2px 0; }
-.songrow .nr, .songrow .pp, .songrow .rr { min-height: 40px; min-width: 0; padding: 0; font-family: var(--mono); font-size: 12px; }
-.songrow .cell { min-height: 40px; min-width: 0; padding: 0; border-radius: 4px; background: var(--c); border: 0; opacity: .85; }
+.songrow .nr, .songrow .pp, .songrow .rr { min-height: 44px; min-width: 0; padding: 0; font-family: var(--mono); font-size: 12px; }
+.songrow .cell { min-height: 44px; min-width: 0; padding: 0; border-radius: 4px; background: var(--c); border: 0; opacity: .85; }
 .songrow .cell.stumm { background: var(--surface); opacity: 1; box-shadow: inset 0 0 0 1px var(--line); }
-.songrow .wide { grid-column: 2 / span 10; text-align: left; padding: 0 10px; min-height: 40px; font-family: var(--mono); font-size: 12px; }
+.songrow .wide { grid-column: 2 / span 10; text-align: left; padding: 0 10px; min-height: 44px; font-family: var(--mono); font-size: 12px; }
 .songrow.jetzt .nr { background: var(--ok); color: #06231a; border-color: var(--ok); }
 .songrow.sel .nr { box-shadow: inset 0 0 0 2px var(--amber); }
 .songrow .meta { grid-column: 2 / span 10; font-size: 10px; color: var(--dim); font-family: var(--mono); margin-top: -2px; padding-left: 2px; }
@@ -293,12 +297,12 @@ footer {
 #songEdit .se { display: grid; grid-template-columns: 74px 1fr; gap: 6px; align-items: center; }
 #songEdit .se .k { font-size: 11px; color: var(--dim); letter-spacing: .06em; }
 #songEdit .chips { display: flex; flex-wrap: wrap; gap: 4px; }
-#songEdit .chips button { min-height: 34px; padding: 0 8px; font-size: 11px; }
+#songEdit .chips button { min-height: 44px; padding: 0 8px; font-size: 11px; }
 #songEdit .chips button.cur { background: var(--amber); color: #15100a; border-color: var(--amber); }
 #songEdit .chips span { align-self: center; font-family: var(--mono); font-size: 12px; padding: 0 4px; }
 .songdlg .sheet { max-height: 30vh; }
 #recSrc button.on { background: var(--amber); color: #15100a; border-color: var(--amber); }
-#recPanel button { min-height: 32px; padding: 0 8px; font-size: 11px; }
+#recPanel button { min-height: 44px; padding: 0 8px; font-size: 11px; }
 #recPanel button.cur { background: var(--amber); color: #15100a; border-color: var(--amber); }
 #recPanel span { font-family: var(--mono); font-size: 12px; }
 #songLive.on { background: var(--lock); color: #fff; border-color: var(--lock); }
@@ -385,31 +389,46 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   .meter { width: 26px; }
   .tempo { gap: 3px; }
   .tempo .lbl { display: none; }
-  .tempo .v { font-size: 17px; min-width: 34px; }
-  header .tiny { padding: 0 8px; min-width: 34px; }
+  .tempo .v { font-size: 17px; min-width: 44px; }
   footer { gap: 6px; padding-inline: 8px; }
   footer button { padding: 0 10px; }
-  .scn { min-width: 34px; padding: 0 4px; }
+  .scn { min-width: 44px; padding: 0 4px; }
   .morph { gap: 4px; }
   .morph input { min-width: 40px; }
   /* Schmal: die Spur heisst nur noch ihre Nummer, in ihrer Farbe - so bleibt Platz
      fuer einen M-Knopf, den man mit dem Daumen trifft. */
-  :root { --rail: 66px; }
-  .trk { padding: 4px 4px 4px 6px; gap: 4px; }
+  :root { --rail: 76px; }
+  /* Kein Rand oben/unten: neun Zeilen zu 44 pt muessen auch auf den 568 pt des kleinen SE passen. */
+  .trk { padding: 0 4px 0 6px; gap: 4px; min-height: 44px; }
   .trk .dot { display: none; }
   .trk .nm { color: var(--c); font-size: 15px; font-family: var(--mono); font-weight: 700;
              text-align: center; }
   .trk .nm .w { display: none; }
-  .trk .m { width: 32px; }
-  /* Flachere Pads: im Hochformat bleibt sonst fuer die Regler kaum eine Zeile. */
-  .pad { aspect-ratio: 16 / 9; }
-  .ptabs { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; padding: 6px 6px 5px; }
-  .ptab { font-size: 9.5px; letter-spacing: 0; min-height: 30px; padding: 0 1px; text-overflow: clip; }
+  /* Flachere Pads: im Hochformat bleibt sonst fuer die Regler kaum eine Zeile - aber nie
+     unter 44 pt Hoehe. */
+  .pad { aspect-ratio: auto; height: 46px; }
+  /* Zwei Reihen zu vier: acht Reiter in einer Reihe waren 28 pt breit mit 9,5-px-Schrift. */
+  .ptabs { gap: 4px; padding: 6px 6px 5px; }
+  .ptab { font-size: 11px; letter-spacing: .04em; }
+  /* Tempo: Antippen der Zahl oeffnet den Tempo-Regler mit -10/-1/+1/+10 - die kleinen
+     Pfeile daneben passen in 44 pt nicht mehr in die Kopfzeile. */
+  #bpmDn, #bpmUp { display: none; }
+  /* Spurlaenge: der Titel ("16 Steps") oeffnet das Skala-Fenster mit der Laenge. */
+  #lenDn, #lenUp { display: none; }
+  /* Pattern-Wahl: 16 Felder zu 44 pt passen nicht ueber die Steps - aufgeklappt nehmen
+     sie deren Platz ein, als 4 x 4 wie die Pads. P1 ▴ klappt wieder zu. */
+  .pats { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .pats:not(.zu) ~ .padgrid, .pats:not(.zu) ~ .pages { display: none; }
+  /* Der P-Knopf bleibt oben, auch wenn die Patterns aufgeklappt sind. */
+  .pads { display: flex; flex-direction: column; }
+  .lockbar, .selbar, .scenebar { order: -2; }
+  .padhead { order: -1; }
+  .padtitle .w { display: none; }
   .brand { display: none; }          /* schmaler Schirm: die Knoepfe sind wichtiger */
   /* Rueckgaengig bleibt oben; Wiederholen und KIT stehen dann in den Einstellungen. */
   #redoBtn, #libBtn { display: none; }
   .meter { width: 10px; }
-  header .tiny { padding: 0 6px; min-width: 31px; }
+  header .tiny { padding: 0 6px; }
   .padgrid { grid-template-columns: repeat(4, 1fr); }
 }
 
@@ -420,31 +439,36 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   /* Querformat am Handy: wenig Hoehe. Statt fester Hoehen wird die vorhandene Hoehe
      GETEILT - acht Spuren und vier Pad-Reihen passen dann auf jeden Schirm, ohne dass
      etwas unter den Rand rutscht. */
-  :root { --rail: 58px; }
-  header { min-height: 40px; padding-block: 3px; }
+  :root { --rail: 84px; }
+  header { min-height: 44px; padding-block: 0; }
   .brand { display: none; }          /* Querformat: Platz fuer Rueckgaengig, Wiederholen, KIT */
   .work { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .rail { display: grid; grid-template-rows: repeat(9, minmax(0, 1fr)); overflow: hidden; }
   .trk { min-height: 0; padding: 2px 4px 2px 6px; gap: 4px; }
   .trk .dot, .trk .nm .w { display: none; }
   .trk .nm { color: var(--c); font-size: 14px; font-family: var(--mono); font-weight: 700; text-align: center; }
-  .trk .m { width: 28px; min-height: 0; }
+  .trk .m { width: 44px; min-height: 0; }
   /* Eine Spalte, in der die Pads den Rest bekommen - egal ob Lock- oder Scene-Band dazukommt. */
   .pads { border-bottom: none; border-right: 1px solid var(--line); padding: 6px;
           display: flex; flex-direction: column; min-height: 0; }
   .padgrid { flex: 1 1 0; }
   .lockbar, .scenebar { padding-block: 3px; margin-bottom: 4px; }
   .pats { margin-bottom: 4px; gap: 3px; }
-  .pt { min-height: 22px; }
   .padhead { margin-bottom: 4px; }
-  .padhead .tiny { min-height: 28px; }
-  .padgrid { grid-template-columns: repeat(8, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 4px; min-height: 0; }
+  #lenDn, #lenUp, #bpmDn, #bpmUp { display: none; }
+  .pats { grid-template-columns: repeat(4, 1fr); grid-auto-rows: minmax(0, 1fr); flex: 1 1 0; min-height: 0; }
+  .pats:not(.zu) ~ .padgrid, .pats:not(.zu) ~ .pages { display: none; }
+  /* Der P-Knopf bleibt oben, auch wenn die Patterns aufgeklappt sind. */
+  .pads { display: flex; flex-direction: column; }
+  .lockbar, .selbar, .scenebar { order: -2; }
+  .padhead { order: -1; }
+  /* 4 x 4 statt 8 x 2: acht Spalten in der halben Breite waren 33 pt schmal. */
+  .padgrid { grid-template-columns: repeat(4, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 4px; min-height: 0; }
   .pad { aspect-ratio: auto; height: auto; min-height: 0; border-radius: 5px; }
   .params { border-left: none; }
   .row { min-height: 38px; padding-block: 5px; }
   .grp { padding: 6px 12px 2px; }
-  footer { padding-block: 4px; gap: 8px; }
-  .play, footer button { min-height: 34px; }
+  footer { padding-block: 2px; gap: 8px; }
   .sheet { max-height: 46vh; }
   textarea { height: 34vh; }
 }
@@ -1095,6 +1119,10 @@ function buildPats() {
     const up = () => {
       clearTimeout(timer);
       if (lang) return;
+      // Deckt die Auswahl die Steps zu (Handy), ist sie mit der Wahl erledigt.
+      // Danach rutscht die Kopfzeile der Steps an die Stelle des Fingers - der Klick, den der
+      // Browser nach dem Abheben schickt, wuerde sonst dort das Skala-Fenster oeffnen.
+      if (patsOffen && getComputedStyle(el('pads')).display === 'none') { patsOffen = false; patsZeigen(); schluckKlick(); }
       // Laeuft die Uhr, entscheidet der Klang-Kern, wann gewechselt wird; das Modell
       // zieht nach. Steht sie, gilt es sofort in beiden.
       if (node && playing) node.port.postMessage({fn: 'scPatQueue', args: [i]});
@@ -1104,6 +1132,15 @@ function buildPats() {
     d.addEventListener('pointercancel', () => clearTimeout(timer));
     box.appendChild(d);
   }
+}
+// Den naechsten Klick (binnen 500 ms) verschlucken - fuer Bedienelemente, die beim Abheben
+// verschwinden und dabei etwas anderes unter den Finger schieben.
+function schluckKlick() {
+  const bis = performance.now() + 500;
+  const h = e => { document.removeEventListener('click', h, true);
+                   if (performance.now() < bis) { e.stopPropagation(); e.preventDefault(); } };
+  document.addEventListener('click', h, true);
+  setTimeout(() => document.removeEventListener('click', h, true), 600);
 }
 // Was in der Ablage liegt - nur fuer die Beschriftung; die Daten haelt der Kern.
 const clip = {pat: -1, trk: -1, trkPat: -1, step: -1};
@@ -1204,7 +1241,7 @@ function buildPads() {
     p.addEventListener('pointercancel', () => { clearTimeout(timer); timer = null; });
     g.appendChild(p);
   }
-  el('padTitle').textContent = `${spurName(sel)} \u00b7 ${X.scTrackLen(sel)} Steps`;
+  padTitleSet(spurName(sel), `${X.scTrackLen(sel)} Steps`);
   buildPages();
 }
 // Seiten nur, wenn die Spur laenger als 16 Steps ist.
@@ -1786,7 +1823,7 @@ function paint() {
   }
   const tonart = X.scPatScale(X.scPattern()) ? ' \u00b7 ' + str(X.scNoteName(X.scPatRoot(X.scPattern()))) + ' '
                  + str(X.scScaleName(X.scPatScale(X.scPattern()))).toLowerCase() : '';
-  el('padTitle').textContent = `${spurName(sel)} \u00b7 ${len} Steps${sel === FXT ? '' : tonart}`;
+  padTitleSet(spurName(sel), `${len} Steps${sel === FXT ? '' : tonart}`);
   {
     const nx = playing ? patNextView : X.scPatNext();
     const t = 'P' + (X.scPattern() + 1) + (nx >= 0 ? ' \u2192 ' + (nx + 1) : '') + (patsOffen ? ' \u25b4' : ' \u25be');
@@ -1918,6 +1955,13 @@ function skalaOpen(pi) {
     }
   }
   if (!el('skala').open) el('skala').showModal();
+}
+// Spurname vorne weicht am schmalen Schirm (.w) - die Spur steht ohnehin links markiert,
+// und "TRACK 1 \u00b7 16 STEPS" brach dort auf drei Zeilen um.
+function padTitleSet(name, rest) {
+  const t = el('padTitle'); t.textContent = '';
+  const w = document.createElement('span'); w.className = 'w'; w.textContent = name + ' \u00b7 ';
+  t.append(w, rest);
 }
 el('padTitle').onclick = () => skalaOpen();
 // Die 16 Patterns brauchen zwei Reihen - meistens reicht der Knopf, der sagt, was laeuft.

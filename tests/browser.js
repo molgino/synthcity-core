@@ -7,6 +7,19 @@ const os = require('os');
 const path = require('path');
 
 // Eine WAV-Datei zum Auswaehlen bauen - 16 Bit stereo, damit der Test nichts voraussetzt.
+// Tempo um n Schritte: am breiten Schirm ueber die Pfeile, am Handy (Pfeile ausgeblendet)
+// ueber den Tempo-Regler, der sich beim Antippen der Zahl oeffnet - beides echte Taps.
+async function tempoStep(p, n) {
+  if (await p.locator('#bpmUp').isVisible()) {
+    for (let i = 0; i < Math.abs(n); i++) await p.locator(n > 0 ? '#bpmUp' : '#bpmDn').tap();
+    return;
+  }
+  await p.locator('#bpm').tap(); await p.waitForTimeout(150);
+  const t = n > 0 ? /^\+1$/ : /^\u22121$/;
+  for (let i = 0; i < Math.abs(n); i++) await p.locator('#fineBtns button', {hasText: t}).tap();
+  await p.locator('#fineClose').tap(); await p.waitForTimeout(100);
+}
+
 function testWav(datei, rate = 48000, sek = 0.5, hz = 440) {
   const n = Math.round(rate * sek), bl = 4;
   const b = Buffer.alloc(44 + n * bl);
@@ -46,8 +59,9 @@ async function R(p, id) {
   await p.evaluate(id => {
     const r = [...document.querySelectorAll('.row')].find(r => r.querySelector('small').textContent === id);
     if (r && r.hidden) document.querySelector('.ptab[data-g="' + r.dataset.g + '"]').click();
+    if (r && !r.dataset.id) r.dataset.tid = id;   // die Kennung ist unsichtbar - hasText findet sie nicht mehr
   }, id);
-  return p.locator('.row', {hasText: id});
+  return p.locator('.row[data-id="' + id + '"], .row[data-tid="' + id + '"]');
 }
 
 (async () => {
@@ -55,6 +69,12 @@ async function R(p, id) {
   console.log('Oberflaechen-Tests (' + url + ')');
   const b = await chromium.launch({args: ['--autoplay-policy=no-user-gesture-required', '--no-sandbox']});
   const p = await b.newPage({viewport: {width: 420, height: 820}, hasTouch: true});
+  // Am Handy nimmt die aufgeklappte Pattern-Wahl den Platz der Steps ein und klappt nach
+  // der Wahl wieder zu - vor jedem Pattern-Tipp also erst oeffnen.
+  const ptOpen = async () => {
+    if (await p.locator('#pats').evaluate(e => e.classList.contains('zu'))) { await p.locator('#patToggle').tap(); await p.waitForTimeout(150); }
+  };
+  const ptTap = async n => { await ptOpen(); await p.locator('.pt').nth(n).tap(); };
   const fehler = [];
   p.on('pageerror', e => fehler.push(e.message));
   p.on('console', m => { if (m.type() === 'error') fehler.push(m.text()); });
@@ -71,6 +91,10 @@ async function R(p, id) {
   chk((await p.locator('#patToggle').textContent()).startsWith('P1'), 'der Knopf nennt das Pattern nicht');
   await p.locator('#patToggle').click(); await p.waitForTimeout(150);
   chk(await p.locator('#pats').isVisible(), 'die Pattern-Auswahl klappt nicht auf');
+  // Am Handy liegt sie dann ueber den Steps - wieder zuklappen bringt die Steps zurueck.
+  chk(!(await p.locator('.pad').first().isVisible()), 'die Pattern-Auswahl steht neben statt anstelle der Steps');
+  await p.locator('#patToggle').click(); await p.waitForTimeout(150);
+  chk(await p.locator('.pad').first().isVisible(), 'zuklappen bringt die Steps nicht zurueck');
   // SAMPLE nur bei einer Engine, die Samples spielt
   const smpSichtbar = async () => p.evaluate(() => !document.querySelector('.row[data-id="trk.smp"]').hidden);
   await p.locator('.ptab', {hasText: 'SRC'}).click(); await p.waitForTimeout(100);
@@ -176,7 +200,7 @@ async function R(p, id) {
   await p.locator('#play').click();                 // neu starten: der Takt faengt vorn an
   await p.waitForTimeout(200);
   chk((await p.locator('.pt.cur').textContent()).trim() === '1', 'es startet nicht auf Pattern 1');
-  await p.locator('.pt').nth(1).tap();
+  await ptTap(1);
   await p.waitForTimeout(150);
   chk((await p.locator('.pt.cur').textContent()).trim() === '1', 'der Wechsel gilt sofort statt im Takt');
   chk(await p.locator('.pt.next').count() === 1, 'das wartende Pattern wird nicht angezeigt');
@@ -390,7 +414,7 @@ async function R(p, id) {
   grp('Scenes bearbeiten');
   {
     if ((await p.locator('#play').textContent()).trim() === 'STOP') await p.locator('#play').click();
-    await p.locator('.pt').nth(0).tap(); await p.waitForTimeout(150);
+    await ptTap(0); await p.waitForTimeout(150);
     await p.locator('.trk').nth(3).locator('.nm').tap(); await p.waitForTimeout(150);   // Spur 4 (Bass)
     await p.locator('#scnB').tap(); await p.waitForTimeout(200);
     chk(await p.locator('#scenebar').isVisible(), 'das Scene-Band erscheint nicht');
@@ -430,7 +454,7 @@ async function R(p, id) {
   grp('Skala: Geschwindigkeit, Laenge, Seiten, Tonart');
   {
     if ((await p.locator('#play').textContent()).trim() === 'STOP') await p.locator('#play').click();
-    await p.locator('.pt').nth(0).tap(); await p.waitForTimeout(150);
+    await ptTap(0); await p.waitForTimeout(150);
     await p.locator('.trk').nth(0).locator('.nm').tap(); await p.waitForTimeout(150);
     await p.locator('#padTitle').tap(); await p.waitForTimeout(250);
     chk(await p.locator('#skala').isVisible(), 'ein Tipp auf den Titel oeffnet die Skala nicht');
@@ -501,10 +525,10 @@ async function R(p, id) {
   grp('Akkorde und Stimmen je Spur');
   {
     if ((await p.locator('#play').textContent()).trim() === 'STOP') await p.locator('#play').click();
-    await p.locator('.pt').nth(0).tap(); await p.waitForTimeout(150);
+    await ptTap(0); await p.waitForTimeout(150);
     await p.locator('.trk').nth(0).locator('.nm').tap(); await p.waitForTimeout(150);
     await R(p, 'trk.nt2');
-    const nt = i => p.locator('.row', {hasText: 'trk.nt' + i}).locator('.v');
+    const nt = i => p.locator('.row[data-id="trk.nt' + i + '"]').locator('.v');
     await p.locator('#chordBtn').scrollIntoViewIfNeeded();
     await p.locator('#chordBtn').tap(); await p.waitForTimeout(200);
     chk(await p.locator('#pick').isVisible(), 'AKKORD WAEHLEN oeffnet keine Liste');
@@ -547,18 +571,18 @@ async function R(p, id) {
     const bpm = async () => +(await p.locator('#bpm').textContent()).trim();
     if ((await p.locator('#play').textContent()).trim() === 'STOP') await p.locator('#play').click();
     await p.waitForTimeout(200);
-    await p.locator('.pt').nth(0).tap(); await p.waitForTimeout(200);
+    await ptTap(0); await p.waitForTimeout(200);
     const projekt = await bpm();
     chk(!(await p.locator('#bpmPat').evaluate(e => e.classList.contains('on'))), 'Pattern 1 hat schon ein eigenes Tempo');
-    await p.locator('.pt').nth(1).tap(); await p.waitForTimeout(200);
+    await ptTap(1); await p.waitForTimeout(200);
     await p.locator('#bpmPat').tap(); await p.waitForTimeout(150);        // Pattern 2 bekommt eigenes Tempo
     chk(await p.locator('#bpmPat').evaluate(e => e.classList.contains('on')), 'P schaltet das eigene Tempo nicht ein');
-    for (let i = 0; i < 10; i++) await p.locator('#bpmUp').tap();
+    await tempoStep(p, 10);
     await p.waitForTimeout(200);
     chk(await bpm() === projekt + 10, 'das Pattern-Tempo laesst sich nicht verstellen');
-    await p.locator('.pt').nth(0).tap(); await p.waitForTimeout(200);
+    await ptTap(0); await p.waitForTimeout(200);
     chk(await bpm() === projekt, 'Pattern 1 hat das Tempo von Pattern 2 uebernommen');
-    await p.locator('.pt').nth(1).tap(); await p.waitForTimeout(200);
+    await ptTap(1); await p.waitForTimeout(200);
     chk(await bpm() === projekt + 10, 'Pattern 2 hat sein Tempo vergessen');
     // Feinwert auch fuer das Tempo
     await p.locator('#bpm').tap(); await p.waitForTimeout(200);
@@ -578,11 +602,11 @@ async function R(p, id) {
     chk((await p.locator('#songList').textContent()).includes('Empty'), 'der leere Song sagt nicht, was zu tun ist');
     chk(await p.locator('#songPlay').isDisabled(), 'ein leerer Song laesst sich einschalten');
     await p.locator('#songClose').tap();
-    await p.locator('.pt').nth(0).tap(); await p.waitForTimeout(200);
+    await ptTap(0); await p.waitForTimeout(200);
     await p.locator('#songBtn').tap(); await p.waitForTimeout(200);
     await p.locator('#songAdd').tap();
     await p.locator('#songClose').tap();
-    await p.locator('.pt').nth(1).tap(); await p.waitForTimeout(200);
+    await ptTap(1); await p.waitForTimeout(200);
     await p.locator('#songBtn').tap(); await p.waitForTimeout(200);
     await p.locator('#songAdd').tap();
     const zeilen = await p.evaluate(() => [...document.querySelectorAll('.songrow:not(.songhead)')].map(r =>
@@ -606,7 +630,7 @@ async function R(p, id) {
     chk(await p.locator('#songBtn').evaluate(e => e.classList.contains('on')), 'der Song-Knopf zeigt nicht, dass er laeuft');
 
     // Ein Tipp auf ein Pattern verlaesst den Song.
-    await p.locator('.pt').nth(2).tap(); await p.waitForTimeout(300);
+    await ptTap(2); await p.waitForTimeout(300);
     chk(!(await p.locator('#songBtn').evaluate(e => e.classList.contains('on'))),
         'ein Tipp auf ein Pattern laesst den Song weiterlaufen');
 
@@ -678,7 +702,7 @@ async function R(p, id) {
     const docText = async () => await p.evaluate(() => window.synthcityDoc());
 
     // Ein leeres Pattern bekommt einen Trig: danach gilt es als benutzt und steht im Dokument
-    await p.locator('.pt').nth(12).tap(); await p.waitForTimeout(250);
+    await ptTap(12); await p.waitForTimeout(250);
     await p.locator('.trk').nth(0).locator('.nm').tap(); await p.waitForTimeout(150);
     chk(!(await p.locator('.pt').nth(12).evaluate(e => e.classList.contains('used'))), 'Pattern 13 ist schon vorher benutzt');
     await p.locator('.pad').nth(0).tap(); await p.waitForTimeout(200);
@@ -722,22 +746,22 @@ async function R(p, id) {
     chk(await ons() === muster, 'die Trigs von Spur 1 sind nicht in Spur 5');
 
     // Pattern kopieren: 13 -> 14
-    await halten(p.locator('.pt').nth(12));
+    await ptOpen(); await halten(p.locator('.pt').nth(12));
     await p.locator('#pickList button', {hasText: 'copy'}).tap(); await p.waitForTimeout(150);
-    await halten(p.locator('.pt').nth(13));
+    await ptOpen(); await halten(p.locator('.pt').nth(13));
     await p.locator('#pickList button', {hasText: 'paste'}).tap(); await p.waitForTimeout(200);
     chk(await p.locator('.pt').nth(13).evaluate(e => e.classList.contains('used')), 'Pattern 14 ist nach dem Einfuegen nicht benutzt');
-    await p.locator('.pt').nth(13).tap(); await p.waitForTimeout(250);
+    await ptTap(13); await p.waitForTimeout(250);
     await p.locator('.trk').nth(4).locator('.nm').tap(); await p.waitForTimeout(200);
     chk(await ons() === muster, 'Pattern 14 hat nicht die Trigs von Pattern 13');
     await p.locator('.trk').nth(0).locator('.nm').tap();
-    await p.locator('.pt').nth(0).tap(); await p.waitForTimeout(250);
+    await ptTap(0); await p.waitForTimeout(250);
   }
 
   grp('FX-Spur: Effekte je Step locken');
   {
     if ((await p.locator('#play').textContent()).trim() === 'STOP') await p.locator('#play').click();
-    await p.locator('.pt').nth(0).tap(); await p.waitForTimeout(200);
+    await ptTap(0); await p.waitForTimeout(200);
     await p.locator('.trk.fxtrk').tap(); await p.waitForTimeout(200);
     chk((await p.locator('#padTitle').textContent()).startsWith('FX'), 'der Titel nennt die FX-Spur nicht');
     chk(await p.locator('#ptabs').isHidden(), 'auf der FX-Spur stehen noch die Spur-Reiter');
@@ -781,7 +805,7 @@ async function R(p, id) {
     const bpm = async () => +(await p.locator('#bpm').textContent()).trim();
     await p.waitForTimeout(1200);
     const v0 = await bpm();
-    for (let i = 0; i < 5; i++) await p.locator('#bpmUp').tap();
+    await tempoStep(p, 5);
     await p.waitForTimeout(1200);
     chk(await bpm() === v0 + 5, 'Tempo nicht erhoeht');
     await p.locator('#undoBtn').tap(); await p.waitForTimeout(300);
@@ -793,7 +817,7 @@ async function R(p, id) {
     await p.keyboard.press('Control+Shift+z'); await p.waitForTimeout(300);
     chk(await bpm() === v0 + 5, 'Strg+Umschalt+Z macht nichts');
     chk(await p.locator('#redoBtn').isDisabled(), 'REDO bleibt aktiv, obwohl nichts mehr da ist');
-    for (let i = 0; i < 5; i++) await p.locator('#bpmDn').tap();      // Tempo wie vorher fuer die naechsten Tests
+    await tempoStep(p, -5);      // Tempo wie vorher fuer die naechsten Tests
     await p.waitForTimeout(1000);
   }
 
@@ -853,9 +877,9 @@ async function R(p, id) {
   {
     if ((await p.locator('#play').textContent()).trim() === 'STOP') await p.locator('#play').click();
     const bpm = async () => +(await p.locator('#bpm').textContent()).trim();
-    await p.locator('.pt').nth(0).tap(); await p.waitForTimeout(200);
+    await ptTap(0); await p.waitForTimeout(200);
     const vorher = await bpm();
-    for (let i = 0; i < 7; i++) await p.locator('#bpmUp').tap();
+    await tempoStep(p, 7);
     await p.waitForTimeout(2200);                                      // Autosave alle 1,5 s
     const doc = await p.evaluate(() => window.synthcityDoc());
     await p.reload(); await p.waitForTimeout(1800);
@@ -954,31 +978,55 @@ async function R(p, id) {
   grp('Auf echten Handygroessen ist alles zu treffen');
   // Gemeldet am iPhone: M-Knoepfe verdeckt, Seite breiter als der Schirm. Geprueft wird,
   // ob in der Mitte jedes Bedienelements auch wirklich DIESES Element liegt.
-  for (const name of ['iPhone SE', 'iPhone 13', 'iPhone 15 Pro Max', 'Pixel 7',
-                      'iPhone SE landscape', 'iPhone 13 landscape', 'iPhone 15 Pro Max landscape']) {
+  for (const name of ['iPhone SE', 'iPhone SE (3rd gen)', 'iPhone 13', 'iPhone 15 Pro Max', 'Pixel 7',
+                      'iPhone SE landscape', 'iPhone SE (3rd gen) landscape', 'iPhone 13 Mini landscape',
+                      'iPhone 13 landscape', 'iPhone 15 Pro Max landscape']) {
     const ctx = await b.newContext({...devices[name]});
     const q = await ctx.newPage();
     await q.goto(url);
     await q.waitForTimeout(1000);
-    await q.locator('#patToggle').click(); await q.waitForTimeout(150);   // aufgeklappt: der engere Fall
-    const r = await q.evaluate(() => {
+    // Zuerst zugeklappt (Steps sichtbar), dann aufgeklappt: am Handy liegt die Pattern-Wahl
+    // anstelle der Steps, also werden Pads und Patterns je in ihrem Zustand geprueft.
+    const pruefen = async (liste) => q.evaluate(liste => {
       const W = document.documentElement.clientWidth;
       const fehlt = [];
-      for (const s of ['.trk .m', '#play', '#fill', '#songBtn', '#smpBtn', '#setBtn',
-                       '#bpmUp', '#bpmDn', '.pt', '#patToggle', '#morph', '.pad'])
+      for (const s of liste)
         for (const el of document.querySelectorAll(s)) {
           const b = el.getBoundingClientRect();
+          // Die Tempo-Pfeile weichen am Handy absichtlich (die Zahl oeffnet den Regler).
+          if (b.width === 0 && (s === '#bpmUp' || s === '#bpmDn')) continue;
           const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
           if (!(b.width > 0 && (t === el || el.contains(t)))) fehlt.push(s);
         }
+      // Apple: 44 pt Mindestmass fuer alles, was man antippt. Ausnahme Querformat: neun
+      // Spuren uebereinander passen dort nicht in 9 x 44 pt, die M-Knoepfe sind dafuer breit.
+      const quer = innerWidth > innerHeight;
+      const klein = [];
+      for (const el of document.querySelectorAll('header button, .main button, .pad, .pt, footer button')) {
+        const b = el.getBoundingClientRect();
+        if (b.width === 0) continue;
+        // Auf dem ersten iPhone SE (320 pt hoch im Querformat) reichen 4 x 44 pt fuer Pads
+        // bzw. Patterns neben Kopf- und Fussleiste nicht - dort duerfen sie etwas niedriger sein.
+        const ausnahme = quer && (el.matches('.trk .m') || innerHeight < 330 && el.matches('.pad, .pt'));
+        if (b.height < 43.5 && !ausnahme || b.width < 43.5)
+          klein.push((el.id || el.className.split(' ')[0] || el.textContent.trim().slice(0, 8)) + ' ' + Math.round(b.width) + 'x' + Math.round(b.height));
+      }
       const reihen = document.querySelectorAll('.row');
       let sichtbar = 0;
       for (const row of reihen) { const b = row.getBoundingClientRect(); if (b.top < innerHeight - 60 && b.bottom > 0) sichtbar++; }
-      return {W, scroll: document.documentElement.scrollWidth, fehlt: [...new Set(fehlt)], sichtbar};
-    });
+      return {W, scroll: document.documentElement.scrollWidth, fehlt: [...new Set(fehlt)], sichtbar, klein: [...new Set(klein)]};
+    }, liste);
+    const r = await pruefen(['.trk .m', '#play', '#fill', '#songBtn', '#smpBtn', '#setBtn',
+                             '#bpmUp', '#bpmDn', '#bpm', '#patToggle', '#morph', '.pad']);
+    await q.locator('#patToggle').click(); await q.waitForTimeout(150);
+    const r2 = await pruefen(['.pt', '#patToggle']);
+    r.fehlt.push(...r2.fehlt); r.klein.push(...r2.klein);
     chk(r.scroll <= r.W, name + ': die Seite ist breiter als der Schirm (' + r.scroll + ' > ' + r.W + ')');
     chk(r.fehlt.length === 0, name + ': nicht zu treffen: ' + r.fehlt.join(', '));
     chk(r.sichtbar >= 2, name + ': fuer die Regler bleibt kein Platz');
+    chk(r.klein.length === 0, name + ': kleiner als 44 pt: ' + r.klein.slice(0, 8).join(', '));
+    // Die Kennung (trk.note ...) ist fuer Spieler unsichtbar
+    chk(await q.evaluate(() => [...document.querySelectorAll('.row .nm small')].every(e => e.getBoundingClientRect().height === 0)), name + ': interne Kennungen sind sichtbar');
     // Auch jedes Fenster muss auf den Schirm passen, samt allem, was darin ist.
     const dlg = await q.evaluate(() => {
       const W = document.documentElement.clientWidth, out = [];
@@ -987,6 +1035,10 @@ async function R(p, id) {
         const br = d.getBoundingClientRect();
         if (br.right > W + 1 || br.left < -1) out.push(d.id + ' breiter als der Schirm');
         if (d.scrollWidth > d.clientWidth + 1) out.push(d.id + ' laeuft quer ueber');
+        for (const el of d.querySelectorAll('button')) {
+          const b = el.getBoundingClientRect();
+          if (b.width > 0 && b.height > 0 && b.height < 43.5 && !el.closest('[hidden]')) out.push(d.id + ': ' + (el.id || el.textContent.trim().slice(0, 14)) + ' nur ' + Math.round(b.height) + ' pt hoch');
+        }
         for (const el of d.querySelectorAll('button, canvas, label')) {
           const b = el.getBoundingClientRect();
           if (b.width > 0 && (b.right > br.right + 1 || b.left < br.left - 1)) out.push(d.id + ': ' + (el.id || el.textContent.trim().slice(0, 14)));
