@@ -276,6 +276,37 @@ async function R(p, id) {
       return n / (c.width * c.height);
     });
     chk(gezeichnet > 0.05, 'keine Wellenform zu sehen');
+    // PLAY und DONE muessen ohne Blaettern erreichbar sein (am Handy lagen sie unter dem Rand)
+    for (const id of ['#sePlay', '#seClose']) {
+      const b = await p.locator(id).boundingBox();
+      chk(b && b.y >= 0 && b.y + b.height <= p.viewportSize().height, id + ' liegt ausserhalb des Bildes');
+    }
+    // SLICES: Raster, Tasten je Slice, Linie ziehen, zweimal tippen teilt, MERGE nimmt sie weg
+    await p.locator('.setabs button[data-tab=slice]').tap();
+    await p.locator('#seGridCount').selectOption('4');
+    await p.locator('#seGrid').tap(); await p.waitForTimeout(150);
+    chk(await p.locator('#sePads button').count() === 4, 'EVEN GRID 4 ergibt nicht vier Slice-Tasten');
+    await p.locator('#sePads button').nth(2).tap(); await p.waitForTimeout(100);
+    chk((await p.locator('#seInfo').textContent()).includes('Slice 3 of 4'), 'die Slice-Taste waehlt nicht: ' + await p.locator('#seInfo').textContent());
+    const cuts = () => p.evaluate(() => window.synthcityCuts());
+    const vorher = await cuts();
+    {
+      const wb = await p.locator('#seWave').boundingBox();
+      const x0 = wb.x + wb.width * vorher.lines[1] / vorher.n, yy = wb.y + wb.height / 2;
+      await p.mouse.move(x0, yy); await p.mouse.down(); await p.mouse.move(x0 + 20, yy, {steps: 4}); await p.mouse.up();
+      await p.waitForTimeout(150);
+      const nach = await cuts();
+      chk(nach.lines[1] > vorher.lines[1] && nach.lines.length === vorher.lines.length, 'eine Linie laesst sich nicht ziehen: ' + vorher.lines[1] + ' -> ' + nach.lines[1]);
+      // zweimal tippen mitten in Slice 1 teilt sie
+      const xs = wb.x + wb.width * vorher.lines[0] / vorher.n * 0.5;
+      await p.mouse.click(xs, yy); await p.waitForTimeout(80); await p.mouse.click(xs, yy); await p.waitForTimeout(150);
+      chk(await p.locator('#sePads button').count() === 5, 'zweimal tippen teilt die Slice nicht');
+      await p.locator('#seRemove').tap(); await p.waitForTimeout(150);
+      chk(await p.locator('#sePads button').count() === 4, 'MERGE nimmt die Linie nicht weg');
+      await p.locator('#seClearCuts').tap(); await p.waitForTimeout(150);
+      chk(await p.locator('#sePads button').count() === 1, 'CLEAR laesst Linien stehen');
+    }
+    await p.locator('.setabs button[data-tab=trim]').tap(); await p.waitForTimeout(100);
     const info0 = (await p.locator('#seInfo').textContent()).trim();
     chk(info0.includes('Start 0.000 s') && info0.includes('End 0.500 s'), 'der Ausschnitt steht nicht in der Anzeige: ' + info0);
     for (let i = 0; i < 1; i++) await p.locator('#smpEdit .finebtns button[data-d="100"]').tap();
@@ -285,6 +316,23 @@ async function R(p, id) {
     await p.locator('#smpEdit .finebtns button[data-d="-100"]').tap();
     await p.waitForTimeout(150);
     chk((await p.locator('#seInfo').textContent()).includes('End 0.400 s'), 'ENDE laesst sich nicht verschieben');
+    // Zwei Druecke ohne Loslassen, dann bricht der Browser ab (iPhone: Textauswahl) - danach
+    // darf der Wert nicht von allein weiterlaufen.
+    {
+      const endVorher = (await p.locator('#seInfo').textContent()).match(/End ([\d.]+)/)[1];
+      const fb = p.locator('#smpEdit .finebtns button[data-d="1"]');
+      await fb.dispatchEvent('pointerdown', {pointerId: 21});
+      await fb.dispatchEvent('pointerdown', {pointerId: 22});
+      await p.waitForTimeout(600);
+      await fb.dispatchEvent('pointercancel', {pointerId: 22});
+      const e1 = (await p.locator('#seInfo').textContent()).match(/End ([\d.]+)/)[1];
+      await p.waitForTimeout(700);
+      const e2 = (await p.locator('#seInfo').textContent()).match(/End ([\d.]+)/)[1];
+      chk(e1 === e2, 'der Wert laeuft nach dem Abbruch weiter: ' + e1 + ' -> ' + e2);
+      for (let k = 0; k < 8 && (await p.locator('#seInfo').textContent()).match(/End ([\d.]+)/)[1] !== endVorher; k++) {
+        await p.locator('#smpEdit .finebtns button[data-d="-1"]').tap(); await p.waitForTimeout(50);
+      }
+    }
     await p.locator('#seLoop').tap(); await p.waitForTimeout(150);
     chk((await p.locator('#seInfo').textContent()).includes('Loop from'), 'LOOP laesst sich nicht einschalten');
     // Ziehen im Bild setzt den gewaehlten Punkt (Nulldurchgang an: er rastet ein)

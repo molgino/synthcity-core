@@ -148,7 +148,9 @@ class SynthCityNode extends AudioWorkletProcessor {
                              limGr: this.x.scLimiterReduction ? this.x.scLimiterReduction() : 0,
                              pat: this.x.scPattern(), next: this.x.scPatNext(),
                              songOn: this.x.scSongOn(), songPos: this.x.scSongPos(),
-                             songMute: this.x.scSongMuteNow(), morph: this.x.scMorph()});
+                             songMute: this.x.scSongMuteNow(), morph: this.x.scMorph(),
+                             pv: this.x.scSmpPreviewPos ? this.x.scSmpPreviewPos() : -1,
+                             rec: this.recSlot >= 0 ? this.x.scRecFrames() : -1});
       this.peak = 0;
     }
     return true;

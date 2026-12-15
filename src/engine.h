@@ -548,6 +548,8 @@ struct Engine : Sink {
                  int source = REC_MASTER, bool nextBar = false) {
         if (recOn || source < REC_INPUT || source >= NTRACKS || !pool.empty(slot) || pool.wanted(slot)) return 0;
         int channels = ch < 2 ? 1 : 2;
+        // Erst die Reste ersetzter Klaenge zurueckholen - sonst endet eine freie Aufnahme frueh.
+        if (seconds <= 0.0f || pool.freeFrames() < (int)(seconds * sr) * channels) compactPool();
         int capacity = pool.freeFrames() / channels;
         if (capacity < 1) return 0;
         int frames = seconds <= 0.0f ? capacity : (int)(seconds * sr);
@@ -789,6 +791,12 @@ struct Engine : Sink {
     }
     void previewStop() { for (int i = 0; i < NVOICES; i++) if (v[i].used && v[i].preview) v[i].release(); }
     bool previewing() const { for (int i = 0; i < NVOICES; i++) if (v[i].used && v[i].preview) return true; return false; }
+    // Lesekopf der Vorhoer-Stimme in Bildern, -1 = es klingt nichts. Fuer den Zeiger im Editor.
+    int previewPos() const {
+        for (int i = 0; i < NVOICES; i++)
+            if (v[i].used && v[i].preview && v[i].mach) return v[i].mach->playPos(v[i].ms);
+        return -1;
+    }
 
     // Ein Pattern waehlen. Steht die Uhr, gilt es sofort; laeuft sie, am naechsten Taktende.
     // Wer von Hand waehlt, verlaesst den Song.
