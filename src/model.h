@@ -197,11 +197,29 @@ inline int trackDocDefault(int param) {
     return param == sustain ? 0 : PARAMS[param].def;
 }
 
+// Werte, die umbenannt wurden, weil sich ihre Bedeutung geaendert hat: aeltere Dateien werden
+// beim Lesen umgerechnet. BITS des Crushers zaehlte die Bits (1 = 1 Bit, am lautesten, gleich
+// nach AUS); jetzt "crush": 0 aus, 1 = 16 Bit .. 16 = 1 Bit - nach rechts wird es grober.
+inline int docTrackValue(const Doc& d, const char* key, int def) {
+    if (d.has(key)) return d.get(key, def);
+    const size_t n = strlen(key);
+    if (n > 6 && !strcmp(key + n - 6, ".crush")) {
+        char old[DOC_KEY];
+        snprintf(old, sizeof old, "%.*s.bits", (int)(n - 6), key);
+        if (d.has(old)) {
+            int b = d.get(old, 0);
+            return b <= 0 ? 0 : 17 - (b > 16 ? 16 : b);
+        }
+    }
+    return def;
+}
+
 // --- Dokument schreiben ---------------------------------------------------------------------
 // Geschrieben wird nur, was vom Standard abweicht: die Datei bleibt klein und lesbar, und ein
 // Parameter, den es spaeter nicht mehr gibt, stoert niemanden.
 inline void projectToDoc(const Project& P, Doc& d) {
     char k[DOC_KEY], k2[DOC_KEY];
+    d.set("fmt.steps", 1);      // Spurlaengen stehen unter ".steps" (aeltere Dateien: unter ".len")
     if (P.song.n) {
         d.set("song.n", P.song.n);
         for (int i = 0; i < P.song.n; i++) {
@@ -233,7 +251,9 @@ inline void projectToDoc(const Project& P, Doc& d) {
         if (pt.scale)      { snprintf(k, sizeof k, "pat.%d.scale", pi); d.set(k, pt.scale); }
         for (int t = 0; t < NTRACKS; t++) {
             const Track& tr = pt.t[t];
-            if (tr.len != 16)  { snprintf(k, sizeof k, "pat.%d.trk.%d.len", pi, t);   d.set(k, tr.len); }
+            // Spurlaenge als ".steps": ".len" ist der Regler LEN (Notenlaenge) - beide teilten sich
+            // frueher denselben Schluessel, und der Regler ueberschrieb die Spurlaenge.
+            if (tr.len != 16)  { snprintf(k, sizeof k, "pat.%d.trk.%d.steps", pi, t); d.set(k, tr.len); }
             if (tr.speed != 4) { snprintf(k, sizeof k, "pat.%d.trk.%d.speed", pi, t); d.set(k, tr.speed); }
             for (int i = 0; i < NPARAMS; i++) {
                 if (PARAMS[i].scope != PS_TRACK) continue;
@@ -295,6 +315,7 @@ inline void projectToDoc(const Project& P, Doc& d) {
 // --- Dokument lesen --------------------------------------------------------------------------
 inline void projectFromDoc(const Doc& d, Project& P) {
     projectInit(P);
+    const bool stepsKey = d.has("fmt.steps");
     char k[DOC_KEY];
     int sn = d.get("song.n", 0);
     P.song.n = (uint8_t)(sn < 0 ? 0 : (sn > NSONG ? NSONG : sn));
@@ -345,12 +366,13 @@ inline void projectFromDoc(const Doc& d, Project& P) {
         if (pt.swing && pt.swing < 50) pt.swing = 50;
         for (int t = 0; t < NTRACKS; t++) {
             Track& tr = pt.t[t];
-            snprintf(k, sizeof k, "pat.%d.trk.%d.len", pi, t);   tr.len = (uint8_t)d.get(k, 16);
+            snprintf(k, sizeof k, stepsKey ? "pat.%d.trk.%d.steps" : "pat.%d.trk.%d.len", pi, t);
+            { int L = d.get(k, 16); tr.len = (uint8_t)(L < 1 ? 1 : L > NSTEPS ? NSTEPS : L); }
             snprintf(k, sizeof k, "pat.%d.trk.%d.speed", pi, t); tr.speed = (uint8_t)d.get(k, 4);
             for (int i = 0; i < NPARAMS; i++) {
                 if (PARAMS[i].scope != PS_TRACK) continue;
                 docKeyTrack(k, sizeof k, pi, t, PARAMS[i].id);
-                int v = d.get(k, trackDocDefault(i));
+                int v = docTrackValue(d, k, trackDocDefault(i));
                 static const int tempo = paramFind("trk.sample.bpm"), machine = paramSlot(paramFind("trk.machine"));
                 if (i == tempo && !d.has(k) && tr.p[machine] != MACHINE_SAMPLE && tr.p[machine] != MACHINE_LEGACY_CHOP)
                     v = SAMPLE_BPM_AUTO;

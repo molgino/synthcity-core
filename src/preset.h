@@ -43,7 +43,7 @@ inline int soundFromDoc(const Doc& d, const char* pre, Track& tr, SamplePool& po
     for (int i = 0; i < NPARAMS; i++) {
         if (PARAMS[i].scope != PS_TRACK) continue;
         snprintf(k, sizeof k, "%s%s", pre, PARAMS[i].id);
-        int v = d.get(k, trackDocDefault(i));
+        int v = docTrackValue(d, k, trackDocDefault(i));
         if (i == tempo && !d.has(k) && tr.p[machineSlot] != MACHINE_SAMPLE && tr.p[machineSlot] != MACHINE_LEGACY_CHOP)
             v = SAMPLE_BPM_AUTO;
         if (isInsertParam(i) || isExtendedVoiceParam(i)) v = clampParam(i, v);   // wie beim Projekt

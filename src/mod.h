@@ -92,7 +92,10 @@ static const ModDest MOD_DESTS[] = {
     {"OP B2 DEC", "trk.fm4.dec", 127, true},
     {"OP B2 SUS", "trk.fm4.sus", 100, true},
     {"OP B2 REL", "trk.fm4.rel", 127, true},
-    {"SLICE", "trk.sample.slice", 63, true}, {"FOLLOW", "trk.sample.follow", 2, true}};
+    {"SLICE", "trk.sample.slice", 63, true}, {"FOLLOW", "trk.sample.follow", 2, true},
+    // neu hinten angehaengt: die Nummern der bisherigen Ziele bleiben (sie stehen in Projekten)
+    {"GLIDE", "trk.glide", 127, true}, {"UNISON", "trk.uni", 7, true},
+    {"UNI DETUNE", "trk.uni.det", 127, true}, {"UNI SPREAD", "trk.uni.spr", 127, true}};
 enum { MOD_NDEST = (int)(sizeof MOD_DESTS / sizeof *MOD_DESTS) };
 inline int modDestSlot(int d) {
     static int s[MOD_NDEST] = {-2};

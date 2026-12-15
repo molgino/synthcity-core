@@ -146,6 +146,20 @@ Jeder Speicher-Zugriff hat eine Frist, damit ein hängender Browser-Speicher das
 blockiert. `tests/konto.js` spielt zwei Geräte gegen ein nachgebautes Konto durch. **NEU (DEMO)** im DOK-Fenster (zwei Tipps) fängt von vorn an. Ein Browser-Test ändert das
 Tempo, lädt neu und vergleicht das ganze Dokument.
 
+## Web-App: Bilder, Master-EQ, Recorder, Sample-Bibliothek, Auswahl
+
+- **Bilder zu den Reglern:** AMP- und Filter-Hüllkurve, LFO 1/2 und Mod-Hüllkurve, die vier
+  FM-Operatoren, Kompressor-/Clipper-Kennlinien der Inserts mit Gain-Reduction-Verlauf und auf der
+  FX-Spur Master-Kompressor, Limiter und Clipper. Im Lock- und Scene-Modus zeigen sie die
+  gelockten Werte.
+- **VISUAL MASTER EQ** (FX-Spur): acht Bänder, die Kurve rechnet der Kern (`scEqResponseDb`,
+  dieselben Filter, die er spielt), dazu das Ausgangsspektrum. Punkte ziehen = Frequenz/Gain.
+- **Recorder** (SMP): Quelle MASTER, eine SPUR (hinter ihren Inserts, ohne Sends) oder
+  INPUT/MIC; 1/2/4/8 Takte oder FREI bis STOP.
+- **Sample-Bibliothek** (SMP → SAMPLE LIBRARY): Ordner und Unterordner, Suche, ganze Ordner
+  importieren (mit Struktur) und ganze Ordner in Slots laden.
+- **SEL** (oder Umschalt+Klick): Steps über mehrere Spuren auswählen, kopieren, einfügen, leeren.
+
 ## Web-App: Rückgängig, Sounds und Kits
 
 **Rückgängig/Wiederholen:** ↶ und ↷ in der Kopfzeile, am Rechner auch **Strg+Z** und
@@ -824,6 +838,20 @@ mischt sich der Anteil nach ihrer Lautstärke. Spuren ohne aktiven Insert klinge
 bisher. Der Einzelspur-Recorder nimmt hinter den Inserts
 und ohne Send-Effekte auf. Einstellungen sind pro Pattern und Spur gespeichert. Beide
 Inserts sind beim Laden alter Projekte aus.
+
+## Glide und Unisono
+
+Im Reiter **CHRD** neben VOICES:
+
+- **GLIDE** (aus, 1 ms … 10 s): jede neue Note gleitet von der vorigen Note der Spur. In MONO
+  klassisches Portamento, in LEGATO bestimmt GLIDE die Gleitzeit (ohne GLIDE 30 ms), in POLY
+  gleitet jeder neue Anschlag. Akkordnoten gleiten parallel; ein Slide-Lock auf NOTE hat Vorrang.
+- **UNISON** (aus, 2–8 Stimmen) mit **DETUNE** (bis ±50 Cent für die äußeren Stimmen) und
+  **SPREAD** (Panorama-Breite). Die Stimmen liegen gleichmäßig verteilt; der Pegel sinkt mit
+  1/√n, damit es nicht lauter wird. Akkord × Unisono ist auf 16 Stimmen je Anschlag begrenzt.
+
+Alle vier lassen sich locken und sind Mod-Ziele (beim Anschlag). Alte Projekte laden mit GLIDE
+aus und UNISON aus und klingen bitgleich wie vorher.
 
 ## Klänge und Kits
 
