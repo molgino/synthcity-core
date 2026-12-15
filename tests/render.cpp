@@ -2123,7 +2123,11 @@ int main() {
     grp("Werksklaenge und Werks-Kits");
     {
         int n; const FactorySound* fs = factorySounds(n);
-        chk(n >= 20, "zu wenige Werksklaenge");
+        chk(n >= 60, "zu wenige Werksklaenge");
+        for (int i = 0; i < n; i++) {                                    // Namen eindeutig und kurz genug fuer die Liste
+            chk(strlen(fs[i].name) <= 14, fs[i].name);
+            for (int j = 0; j < i; j++) chk(strcmp(fs[i].name, fs[j].name) != 0, fs[i].name);
+        }
         const int N = 48000;
         float* a = buf(N);
         for (int i = 0; i < n; i++) {
@@ -2139,7 +2143,8 @@ int main() {
             chk(sane(a, N * 2) && pk > 0.05f && pk < 1.0f, msg);
         }
         int nk; const FactoryKit* k = factoryKits(nk);
-        chk(nk >= 4, "zu wenige Werks-Kits");
+        chk(nk >= 12, "zu wenige Werks-Kits");
+        for (int i = 0; i < nk; i++) for (int j = 0; j < i; j++) chk(strcmp(k[i].name, k[j].name) != 0, k[i].name);
         for (int i = 0; i < nk; i++) {
             for (int t = 0; t < NTRACKS; t++)
                 chk(factorySoundFind(k[i].sounds[t]) >= 0, k[i].sounds[t]);
