@@ -327,6 +327,29 @@ textarea {
   border-radius: 6px; font-family: var(--mono); font-size: 11px; padding: 8px; resize: vertical;
 }
 .hint { font-size: 11px; color: var(--dim); line-height: 1.5; }
+.hint, .hint * { margin: 0; }
+.setdlg { gap: 12px; }
+.sethead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.settitle { font-weight: 700; letter-spacing: .18em; font-size: 16px; margin-top: 4px; }
+.settitle span { color: var(--amber); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+        padding: 12px; display: grid; gap: 10px; }
+.btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.btnrow button { flex: 1 1 140px; min-height: 44px; }
+.btnrow button.arm { background: var(--lock); border-color: var(--lock); color: #1a0710; }
+.setrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px;
+          font-size: 13px; min-height: 44px; }
+.setrow:has(input[type=range]) { grid-template-columns: auto minmax(0, 1fr) 58px; }
+.setrow input[type=range] { width: 100%; height: 40px; margin: 0; accent-color: var(--amber); }
+.setrow .val { text-align: right; font-size: 12px; }
+.sw { min-width: 64px; }
+.sw[aria-checked=true] { background: var(--ok); border-color: var(--ok); color: #06140e; }
+.keys { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; font-size: 12px; align-items: center; }
+.keys > span:nth-child(odd) { color: var(--dim); white-space: nowrap; }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px;
+      border-radius: 4px; padding: 1px 5px; background: var(--raised); color: var(--fg); }
+.setfoot { text-align: center; }
+#setBtn svg { display: block; }
 .err { padding: 14px; color: var(--lock); font-size: 13px; line-height: 1.6; }
 
 @media (max-width: 560px) {
@@ -357,7 +380,7 @@ textarea {
   .ptabs { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; padding: 6px 6px 5px; }
   .ptab { font-size: 9.5px; letter-spacing: 0; min-height: 30px; padding: 0 1px; text-overflow: clip; }
   .brand { display: none; }          /* schmaler Schirm: die Knoepfe sind wichtiger */
-  /* Rueckgaengig bleibt oben; Wiederholen und KIT stehen dann im DOC-Fenster. */
+  /* Rueckgaengig bleibt oben; Wiederholen und KIT stehen dann in den Einstellungen. */
   #redoBtn, #libBtn { display: none; }
   .meter { width: 10px; }
   header .tiny { padding: 0 6px; min-width: 31px; }
@@ -419,7 +442,7 @@ textarea {
     <button class="tiny" id="redoBtn" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled>&#x21B7;</button>
     <button class="tiny" id="libBtn" title="Sounds and kits">KIT</button>
     <button class="tiny" id="smpBtn">SMP</button>
-    <button class="tiny" id="docBtn">DOC</button>
+    <button class="tiny" id="setBtn" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
   </header>
 
   <div class="main">
@@ -672,31 +695,75 @@ textarea {
   </div>
 </dialog>
 
-<dialog id="doc">
-  <div class="dlg">
-    <div class="lbl">Project document</div>
-    <p class="hint">The same lines as in the project file and the plugin state: one stable ID
-      per value. Replace the text and press <b>LOAD</b> to take over a project.</p>
-    <p class="hint" id="saveState">Saved automatically.</p>
-    <textarea id="docText" spellcheck="false"></textarea>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button id="docLoad">LOAD</button>
-      <button id="docCopy">COPY</button>
-      <button id="docNew">NEW (DEMO)</button>
+<dialog id="set" class="wide">
+  <div class="dlg setdlg">
+    <div class="sethead">
+      <div><div class="lbl">Settings</div><div class="settitle">SYNTH <span>CITY</span></div></div>
+      <button id="setClose">CLOSE</button>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button id="docUndo">&#x21B6; UNDO</button>
-      <button id="docRedo">&#x21B7; REDO</button>
-      <button id="docLib">SOUNDS &amp; KITS</button>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button id="docSave">SAVE NOW</button>
-      <button id="docFile">SAVE FILE</button>
-      <button id="docOpen">OPEN FILE</button>
-      <input type="file" id="docOpenIn" hidden>
-      <div class="spacer"></div>
-      <button id="docClose">CLOSE</button>
-    </div>
+
+    <section class="card">
+      <div class="lbl">Project</div>
+      <p class="hint" id="saveState">Saved automatically.</p>
+      <div class="btnrow">
+        <button id="setSave">SAVE NOW</button>
+        <button id="setFile">SAVE TO FILE</button>
+        <button id="setOpen">OPEN FILE</button>
+        <input type="file" id="setOpenIn" hidden>
+      </div>
+      <div class="btnrow">
+        <button id="setEmpty">NEW EMPTY PROJECT</button>
+        <button id="setDemo">LOAD DEMO</button>
+      </div>
+      <p class="hint">Files are plain text and open on the R36S and in the plugin. New and demo
+        replace the open project &ndash; tap twice to confirm; undo brings it back.</p>
+    </section>
+
+    <section class="card">
+      <div class="lbl">Edit</div>
+      <div class="btnrow">
+        <button id="setUndo">&#x21B6; UNDO</button>
+        <button id="setRedo">&#x21B7; REDO</button>
+        <button id="setLib">SOUNDS &amp; KITS</button>
+        <button id="setSmp">SAMPLES</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="lbl">Audio</div>
+      <div class="setrow">
+        <span>Master volume</span>
+        <input type="range" id="setVol" min="0" max="127" step="1">
+        <span class="val" id="setVolV">&ndash;</span>
+      </div>
+      <div class="setrow">
+        <span>Keep screen on while playing</span>
+        <button class="sw" id="setWake" role="switch" aria-checked="false">OFF</button>
+      </div>
+      <p class="hint val" id="setAudio">Audio starts with the first tap.</p>
+    </section>
+
+    <section class="card">
+      <div class="lbl">Storage</div>
+      <p class="hint val" id="setStore">&ndash;</p>
+      <div class="btnrow">
+        <button id="setPersist">PROTECT STORAGE</button>
+      </div>
+      <p class="hint">Projects, samples, sounds and kits stay in this browser. Protected storage is
+        not cleared by the browser when space runs low. Save to file for a real backup.</p>
+    </section>
+
+    <section class="card">
+      <div class="lbl">Shortcuts</div>
+      <div class="keys">
+        <span><kbd>Ctrl</kbd> <kbd>Z</kbd></span><span>Undo</span>
+        <span><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></span><span>Redo</span>
+        <span><kbd>Shift</kbd> + click step</span><span>Select steps</span>
+        <span>Hold a step</span><span>Lock values on that step</span>
+      </div>
+    </section>
+
+    <p class="hint setfoot" id="setAbout">SYNTH CITY &middot; web app &middot; same projects, sounds and kits as the R36S and the plugin</p>
   </div>
 </dialog>
 
@@ -1160,7 +1227,9 @@ function buildParams() {
       group = g;
       if (!gruppen.includes(g)) gruppen.push(g);
       if (GRAPH_OF[g]) graphBlock(box, g, GRAPH_OF[g]);
-      if (g === 'Akkord') {                // fertige Akkorde statt drei Abstaende von Hand
+      // GLIDE/UNISON stehen in der Liste weiter hinten, gehoeren aber auch zu Akkord: der
+      // Knopf kommt nur einmal (zwei gleiche IDs verwirren Tests und Bildschirmleser).
+      if (g === 'Akkord' && !box.querySelector('#chordBtn')) {
         const h = document.createElement('div');
         h.className = 'grp';
         h.dataset.g = g;
@@ -2625,8 +2694,8 @@ el('songPlay').onclick = () => {
 };
 
 el('pickClose').onclick = () => el('pick').close();
-el('docBtn').onclick = () => { el('docText').value = projectText() ?? ''; el('doc').showModal(); };
-el('docClose').onclick = () => el('doc').close();
+el('setBtn').onclick = () => setOpen();
+el('setClose').onclick = () => el('set').close();
 function loadDoc(t) {
   if (!hist.applying) histReset();
   const b = new TextEncoder().encode(t + '\0');
@@ -2639,21 +2708,28 @@ function loadDoc(t) {
   smpRestoreWanted();
   return true;
 }
-el('docLoad').onclick = () => { if (loadDoc(el('docText').value)) el('doc').close(); };
-// Neu braucht zwei Tipps - das ueberschreibt das gespeicherte Projekt.
-let neuArmed = 0;
-el('docNew').onclick = () => {
-  if (Date.now() - neuArmed > 3000) {
-    neuArmed = Date.now(); el('docNew').textContent = 'SURE?';
-    setTimeout(() => el('docNew').textContent = 'NEW (DEMO)', 3000);
-    return;
-  }
-  neuArmed = 0; el('docNew').textContent = 'NEW (DEMO)';
-  if (playing) el('play').click();
-  X.scDemo();
-  loadDoc(str(X.scSave()));
-  el('doc').close();
-};
+// Neu und Demo brauchen zwei Tipps - beides ersetzt das offene Projekt (Rueckgaengig holt es zurueck).
+function zweiTipps(id, text, tun) {
+  let scharf = 0;
+  el(id).onclick = () => {
+    const b = el(id);
+    if (Date.now() - scharf > 3000) {
+      scharf = Date.now(); b.textContent = 'TAP AGAIN TO CONFIRM'; b.classList.add('arm');
+      setTimeout(() => { b.textContent = text; b.classList.remove('arm'); }, 3000);
+      return;
+    }
+    scharf = 0; b.textContent = text; b.classList.remove('arm');
+    if (playing) el('play').click();
+    histPoll(true);
+    const vorher = hist.base;
+    tun();
+    if (vorher !== null) { hist.undo.push(vorher); hist.redo = []; hist.base = hist.cur = histNorm(str(X.scSave())); histButtons(); }
+    prjSave(true);
+    el('set').close();
+  };
+}
+zweiTipps('setEmpty', 'NEW EMPTY PROJECT', () => { loadDoc('fmt.steps = 1\n'); saveInfo('New empty project.'); });
+zweiTipps('setDemo', 'LOAD DEMO', () => { X.scDemo(); loadDoc(str(X.scSave())); saveInfo('Demo loaded.'); });
 
 // --- Projekt speichert sich selbst ----------------------------------------------------------
 // Ein neuer Stand der Seite (ein Update) soll das Projekt nicht auf die Demo zuruecksetzen.
@@ -2667,7 +2743,8 @@ const stand = {browser: 'checking\u2026', konto: 'connecting\u2026', zuletzt: ''
 function standZeigen() {
   const e = el('saveState'); if (!e) return;
   e.innerHTML = (stand.geladen ? stand.geladen + '<br>' : '') +
-    'Browser storage: ' + stand.browser + '<br>Account: ' + stand.konto +
+    'Browser storage: ' + stand.browser +
+    (window.claude ? '<br>Claude account: ' + stand.konto : '') +
     (stand.zuletzt ? '<br>Last saved: ' + stand.zuletzt : '');
 }
 const saveInfo = t => { stand.geladen = t; standZeigen(); };
@@ -2857,27 +2934,22 @@ async function prjRestore() {
 setInterval(() => prjSave(false), 1500);
 document.addEventListener('visibilitychange', () => { if (document.hidden) prjSave(false); });
 window.addEventListener('pagehide', () => prjSave(false));
-el('docSave').onclick = () => { if (!prjSave(true)) return; el('docSave').textContent = 'SAVED'; setTimeout(() => el('docSave').textContent = 'SAVE NOW', 1500); };
+el('setSave').onclick = () => { if (!prjSave(true)) return; el('setSave').textContent = 'SAVED'; setTimeout(() => el('setSave').textContent = 'SAVE NOW', 1500); };
 // Als Datei: der sicherste Weg, ein Projekt aufzuheben oder auf ein anderes Geraet zu bringen.
-el('docFile').onclick = () => {
+el('setFile').onclick = () => {
   const text = projectText();
   if (text === null) return;
   speichern('synthcity-' + zeitName() + '.txt', new Blob([text], {type: 'text/plain'}), t => saveInfo(t));
 };
-el('docOpen').onclick = () => el('docOpenIn').click();
-el('docOpenIn').onchange = async () => {
-  const f = el('docOpenIn').files[0]; if (!f) return;
+el('setOpen').onclick = () => el('setOpenIn').click();
+el('setOpenIn').onchange = async () => {
+  const f = el('setOpenIn').files[0]; if (!f) return;
   const t = await f.text();
-  el('docOpenIn').value = '';
+  el('setOpenIn').value = '';
   if (!/=/.test(t)) { saveInfo('The file is not a SYNTH CITY project.'); return; }
   if (!loadDoc(t)) return;
   prjSave(true); saveInfo('Project loaded from file.');
-  el('doc').close();
-};
-el('docCopy').onclick = async () => {
-  try { await navigator.clipboard.writeText(el('docText').value); el('docCopy').textContent = 'COPIED'; }
-  catch (e) { el('docText').select(); }
-  setTimeout(() => el('docCopy').textContent = 'COPY', 1200);
+  el('set').close();
 };
 
 // --- Rueckgaengig / Wiederholen ----------------------------------------------------------------
@@ -2936,9 +3008,90 @@ function redo() {
   saveInfo('Redo (' + hist.redo.length + ' more).');
 }
 el('undoBtn').onclick = undo;
-el('docUndo').onclick = () => { undo(); el('docText').value = projectText() ?? ''; };
-el('docRedo').onclick = () => { redo(); el('docText').value = projectText() ?? ''; };
-el('docLib').onclick = () => { el('doc').close(); libOpen(); };
+el('setUndo').onclick = () => { undo(); setPaint(); };
+el('setRedo').onclick = () => { redo(); setPaint(); };
+el('setLib').onclick = () => { el('set').close(); libOpen(); };
+el('setSmp').onclick = () => { el('set').close(); el('smpBtn').click(); };
+
+// --- Einstellungen -----------------------------------------------------------------------------
+// Fuer die Browser-Tests: das Projekt als Text, ohne Fenster.
+window.synthcityDoc = () => projectText();
+const volP = () => P.find(p => p.id === 'master.vol');
+function setPaint() {
+  const vp = volP();
+  if (vp && X) {
+    const v = X.scGet(-1, vp.slot);
+    el('setVol').value = v; el('setVolV').textContent = ptext(vp, v);
+  }
+  el('setUndo').disabled = el('undoBtn').disabled;
+  el('setRedo').disabled = el('redoBtn').disabled;
+  el('setWake').textContent = wake.an ? 'ON' : 'OFF';
+  el('setWake').setAttribute('aria-checked', wake.an ? 'true' : 'false');
+  const ms = x => (x * 1000).toFixed(0) + ' ms';
+  el('setAudio').textContent = ctx
+    ? (ctx.state === 'running' ? 'Running' : 'Paused') + ' \u00b7 ' + (ctx.sampleRate / 1000).toFixed(1) + ' kHz' +
+      (ctx.baseLatency ? ' \u00b7 latency ' + ms(ctx.baseLatency + (ctx.outputLatency || 0)) : '')
+    : 'Audio starts with the first tap.';
+  standZeigen();
+  speicherZeigen();
+}
+async function speicherZeigen() {
+  const mb = b => (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' MB';
+  let t = '';
+  try {
+    const i = smpIdx && smpIdx();
+    const n = i ? Object.keys(i).length : 0;
+    t = n + (n === 1 ? ' sample' : ' samples') + ' in the library';
+  } catch (e) {}
+  try {
+    if (navigator.storage && navigator.storage.estimate) {
+      const e = await navigator.storage.estimate();
+      t += (t ? ' \u00b7 ' : '') + mb(e.usage || 0) + ' used of ' + mb(e.quota || 0);
+    }
+    if (navigator.storage && navigator.storage.persisted) {
+      const p = await navigator.storage.persisted();
+      el('setPersist').textContent = p ? 'STORAGE PROTECTED' : 'PROTECT STORAGE';
+      el('setPersist').disabled = p;
+    }
+  } catch (e) {}
+  el('setStore').textContent = t || 'Storage information is not available in this browser.';
+  if (!(navigator.storage && navigator.storage.persist)) el('setPersist').hidden = true;
+}
+el('setPersist').onclick = async () => {
+  try {
+    const ok = await navigator.storage.persist();
+    saveInfo(ok ? 'Storage is protected.' : 'The browser did not allow protected storage.');
+  } catch (e) { saveInfo('The browser did not allow protected storage.'); }
+  speicherZeigen();
+};
+el('setVol').oninput = () => {
+  const vp = volP(); if (!vp) return;
+  const v = +el('setVol').value;
+  cmd('scSet', -1, vp.slot, v);
+  el('setVolV').textContent = ptext(vp, v);
+  buildParams();
+};
+// Bildschirm an lassen, solange gespielt wird (Wake Lock) - am Handy geht er sonst mitten im Song aus.
+const wake = {an: false, lock: null};
+try { wake.an = localStorage.getItem('synthcity-wake') === '1'; } catch (e) {}
+async function wakeSync() {
+  const soll = wake.an && playing && !document.hidden;
+  try {
+    if (soll && !wake.lock && navigator.wakeLock) {
+      wake.lock = await navigator.wakeLock.request('screen');
+      wake.lock.addEventListener('release', () => { wake.lock = null; });
+    } else if (!soll && wake.lock) { await wake.lock.release(); wake.lock = null; }
+  } catch (e) { wake.lock = null; }
+}
+if (!('wakeLock' in navigator)) el('setWake').closest('.setrow').hidden = true;
+el('setWake').onclick = () => {
+  wake.an = !wake.an;
+  try { localStorage.setItem('synthcity-wake', wake.an ? '1' : '0'); } catch (e) {}
+  wakeSync(); setPaint();
+};
+document.addEventListener('visibilitychange', wakeSync);
+setInterval(wakeSync, 2000);
+function setOpen() { setPaint(); el('set').showModal(); }
 el('redoBtn').onclick = redo;
 document.addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
