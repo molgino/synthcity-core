@@ -26,9 +26,13 @@ input:not([type=range]):not([type=file]), select, textarea { font-size: 16px; }
 /* Auf einer Geraetefront markiert man keinen Text: ein Druck auf M soll stumm schalten,
    nicht die Beschriftung auswaehlen. Nur das Dokumentfeld bleibt auswaehlbar. */
 #app, #app * { -webkit-user-select: none; user-select: none; }
+/* Auch in den Fenstern: schnelles Tippen auf dem iPhone startete sonst eine Textauswahl samt
+   Kopier-Menue - und der Finger, der sie wegwischt, verstellte den Wert darunter. */
+html, body, dialog, dialog * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button, select, canvas, .row, .pad, .pt, .trk { touch-action: manipulation; }
 /* Eine eigene Regel mit display schlaegt sonst das hidden-Attribut der Umgebung. */
 [hidden] { display: none !important; }
-textarea, textarea * { -webkit-user-select: text; user-select: text; }
+textarea, textarea *, input { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 html, body { height: 100%; }
 body {
   margin: 0; background: var(--panel); color: var(--fg);
@@ -231,9 +235,27 @@ footer {
 .sheet button.cur { background: var(--amber); color: #15100a; border-color: var(--amber); }
 .sheet button .n { font-family: var(--mono); font-size: 12px; }
 .sheet button .v { margin-left: auto; font-family: var(--mono); font-size: 11px; opacity: .7; }
-#seWave { width: 100%; max-width: 100%; height: 160px; background: var(--panel); border: 1px solid var(--line);
+#seWave { width: 100%; max-width: 100%; height: clamp(150px, 30vh, 240px); background: var(--panel); border: 1px solid var(--line);
           border-radius: 6px; touch-action: none; display: block; }
+/* Kopf mit PLAY und DONE bleibt beim Blaettern oben - am Handy lagen beide unter dem Rand. */
+.sehead { position: sticky; top: -14px; z-index: 2; background: var(--surface); margin: -14px -14px 0; padding: 14px 14px 8px;
+          display: flex; align-items: center; gap: 8px; }
+.sehead .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sehead button { min-height: 44px; }
+.setabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.setabs button { min-height: 44px; }
+.setabs button.on { background: var(--fg); color: var(--panel); border-color: var(--fg); }
+.sepane { display: grid; gap: 8px; }
+.serow { display: flex; gap: 8px; flex-wrap: wrap; }
+.serow > * { flex: 1 1 0; min-width: 0; min-height: 48px; }
+.serow select { flex: 0 0 72px; }
+.sepads { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; max-height: 172px; overflow-y: auto; }
+.sepads button { min-height: 52px; min-width: 0; padding: 0; font-family: var(--mono); font-size: 16px; }
+.sepads button.cur { background: #fbd38d; color: #1b1406; border-color: #fbd38d; }
+.setrack summary { cursor: pointer; padding: 12px 2px; color: var(--dim); font-size: 12px; letter-spacing: .12em; }
+#seLoop { min-height: 48px; }
 .semark { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.semark button { min-height: 48px; }
 .semark button.on, #seZero.on, #seLoop.on { background: var(--amber); color: #15100a; border-color: var(--amber); }
 .semark button[data-m=a].on { background: var(--ok); border-color: var(--ok); color: #06231a; }
 .semark button[data-m=b].on { background: var(--lock); border-color: var(--lock); color: #230a17; }
@@ -560,48 +582,61 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   </div>
 </dialog>
 
-<dialog id="smpEdit">
-  <div class="dlg">
-    <div class="lbl" id="seTitle">Edit sample</div>
-    <canvas id="seWave" width="600" height="160" aria-label="Waveform"></canvas>
+<dialog id="smpEdit" class="wide">
+  <div class="dlg seDlg">
+    <div class="sehead">
+      <div class="lbl" id="seTitle">Edit sample</div>
+      <button id="sePlay">&#9654; PLAY</button>
+      <button id="seClose">DONE</button>
+    </div>
+    <div class="setabs" role="tablist">
+      <button data-tab="slice" class="on" role="tab">SLICES</button>
+      <button data-tab="trim" role="tab">TRIM &amp; LOOP</button>
+    </div>
+    <canvas id="seWave" width="600" height="200" aria-label="Waveform"></canvas>
     <div class="hint val" id="seInfo"></div>
-    <div class="semark">
-      <button data-m="a" class="on">START</button>
-      <button data-m="b">END</button>
-      <button data-m="la">LOOP</button>
-      <button data-m="cursor">SLICE CURSOR</button>
+    <div id="seSlicePane" class="sepane">
+      <div class="sepads" id="sePads" aria-label="Slices"></div>
+      <div class="serow">
+        <button id="seAdd">+ SPLIT</button>
+        <button id="seRemove">&minus; MERGE</button>
+        <button id="seClearCuts">CLEAR</button>
+      </div>
+      <div class="serow">
+        <select id="seGridCount" aria-label="Number of slices">
+          <option>2</option><option>4</option><option selected>8</option>
+          <option>16</option><option>32</option><option>64</option>
+        </select>
+        <button id="seGrid">EVEN GRID</button>
+        <button id="seTransients">FIND HITS</button>
+      </div>
+    </div>
+    <div id="seTrimPane" class="sepane" hidden>
+      <div class="semark">
+        <button data-m="a" class="on">START</button>
+        <button data-m="b">END</button>
+        <button data-m="la">LOOP</button>
+      </div>
+      <button id="seLoop">LOOP OFF</button>
     </div>
     <div class="finebtns">
       <button data-d="-100">&minus;100ms</button><button data-d="-1">&minus;1ms</button>
       <button data-d="1">+1ms</button><button data-d="100">+100ms</button>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <div class="serow">
       <button id="seZoomOut">&minus; ZOOM</button>
       <button id="seZoomIn">+ ZOOM</button>
-      <button id="seLoop">LOOP OFF</button>
-      <button id="seZero" class="on">ZERO CROSS</button>
+      <button id="seZero" class="on">SNAP</button>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <select id="seGridCount" aria-label="Number of slices">
-        <option>2</option><option>4</option><option selected>8</option>
-        <option>16</option><option>32</option><option>64</option>
-      </select>
-      <button id="seGrid">CREATE GRID</button>
-      <button id="seTransients">TRANSIENTS</button>
-      <select id="seMarker" aria-label="Slice marker"></select>
-      <button id="seAdd">ADD AT CURSOR</button>
-      <button id="seMove">MOVE TO CURSOR</button>
-      <button id="seRemove">REMOVE MARKER</button>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button id="seChop">USE SLICE PLAYBACK</button>
-      <button id="seLinear">CREATE LINEAR LOCKS</button>
-      <button id="seRandom">CREATE RANDOM LOCKS</button>
-      <button id="seUndo">UNDO LOCKS</button>
-      <button id="sePlay">&#9654; PREVIEW</button>
-      <div class="spacer"></div>
-      <button id="seClose">DONE</button>
-    </div>
+    <details class="setrack" id="seTrack">
+      <summary>USE ON TRACK</summary>
+      <div class="serow">
+        <button id="seChop">SLICE PLAYBACK</button>
+        <button id="seLinear">LINEAR LOCKS</button>
+        <button id="seRandom">RANDOM LOCKS</button>
+        <button id="seUndo">UNDO LOCKS</button>
+      </div>
+    </details>
   </div>
 </dialog>
 
@@ -924,6 +959,10 @@ async function audioOn() {
   node.onprocessorerror = e => console.error('Audio-Kern:', e);
   node.port.onmessage = e => {
     if (e.data.type === 'pos') {
+      sePlayhead(e.data.pv);
+      if (e.data.rec >= 0 && recWartet && ctx) el('recInfo').textContent =
+        'recording ' + (recSrc.kind === 'track' ? 'track ' + (sel + 1) : recSrc.kind) + ' \u2026 ' + (e.data.rec / ctx.sampleRate).toFixed(1) + ' s'
+        + (recMaxSec ? ' of ' + recMaxSec.toFixed(1) + ' s' : '');
       insertReduction = e.data.insertReduction || [];
       grPush(insertReduction, e.data.masterGr || 0, e.data.limGr || 0);
       posSteps = e.data.steps;
@@ -949,8 +988,9 @@ async function audioOn() {
     if (e.data.type === 'recStart' && !e.data.frames) {
       recWartet = false;
       el('recStop').hidden = true;
-      el('recInfo').textContent = 'No room in the pool.';
+      el('recInfo').textContent = poolFullMsg(true);
     }
+    if (e.data.type === 'recStart' && e.data.frames) recMaxSec = e.data.frames / ctx.sampleRate;
     if (e.data.type === 'rec') {                 // fertig: ins Modell und in den Speicher
       const name = recSrc.name || 'aufnahme ' + (e.data.slot + 1);
       recWartet = false;
@@ -959,8 +999,10 @@ async function audioOn() {
         smpAck.add(e.data.slot);
         smpStore(name, e.data.data, e.data.rate, e.data.ch);
         smpSel = e.data.slot;
-        el('recInfo').textContent = 'recorded: ' +
-          (e.data.data.length / e.data.ch / e.data.rate).toFixed(2) + ' s';
+        const got = e.data.data.length / e.data.ch / e.data.rate;
+        // Hat der Speicher die Aufnahme beendet, soll man das wissen - nicht raten.
+        el('recInfo').textContent = 'recorded: ' + got.toFixed(2) + ' s'
+          + (recFree && recMaxSec && got >= recMaxSec - 0.05 ? ' \u2013 stopped because sample memory is full.' : '');
       } else el('recInfo').textContent = 'No room in the pool.';
       smpPaint(); buildParams();
     }
@@ -1541,8 +1583,6 @@ function openFine(o) {
   for (const [label, d] of o.steps) {
     const b = document.createElement('button');
     b.textContent = label;
-    let t1 = null, t2 = null;
-    const stopp = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = null; };
     const schritt = () => {
       const stored = fine.get();
       const jetzt = fine.anchor ? fine.anchor(stored) : stored;
@@ -1551,13 +1591,7 @@ function openFine(o) {
                 : (fine.stufe && Math.abs(d) === 1) ? X.scScaleStep(jetzt, d) : jetzt + d;
       fine.set(Math.max(fine.lo, Math.min(fine.hi, neu))); fineShow();
     };
-    b.addEventListener('pointerdown', ev => {
-      ev.preventDefault(); schritt();
-      t1 = setTimeout(() => { t2 = setInterval(schritt, 70); }, 400);
-    });
-    b.addEventListener('pointerup', stopp);
-    b.addEventListener('pointercancel', stopp);
-    b.addEventListener('pointerleave', stopp);
+    holdRepeat(b, schritt);
     box.appendChild(b);
   }
   el('fineReset').textContent = o.resetLabel || 'DEFAULT';
@@ -1608,6 +1642,32 @@ function openFineParam(p) {
   });
 }
 
+// Halten = wiederholen. Jede Taste dieser Art laeuft hier durch, damit sie sicher aufhoert:
+// zwei schnelle Tipps ohne Loslassen dazwischen liessen den ersten Zeitgeber weiterlaufen, und
+// wenn das iPhone die Beruehrung fuer eine Textauswahl uebernahm, kam nie ein pointerup -
+// der Wert lief dann von allein weiter. Darum: vor jedem Start alles stoppen, den Finger
+// festhalten, und bei jedem Ende (auch Fenster-/App-Wechsel) stoppen.
+const repeaters = new Set();
+const stopAllRepeats = () => { for (const stop of [...repeaters]) stop(); };
+function holdRepeat(b, step) {
+  let t1 = null, t2 = null;
+  const stop = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = null; repeaters.delete(stop); };
+  b.addEventListener('pointerdown', ev => {
+    ev.preventDefault();
+    stopAllRepeats();
+    try { b.setPointerCapture(ev.pointerId); } catch (e) { /* geht auch ohne */ }
+    step();
+    repeaters.add(stop);
+    t1 = setTimeout(() => { t2 = setInterval(step, 70); }, 400);
+  });
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) b.addEventListener(t, stop);
+  b.addEventListener('contextmenu', ev => ev.preventDefault());
+}
+for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, stopAllRepeats, true);
+window.addEventListener('blur', stopAllRepeats);
+document.addEventListener('visibilitychange', stopAllRepeats);
+document.addEventListener('selectionchange', () => { if (getSelection && String(getSelection())) stopAllRepeats(); });
+
 // Erst die Richtung entscheiden, dann handeln: sonst verstellt man beim Blaettern Werte.
 function dragRow(row, p) {
   let id = null, x0 = 0, y0 = 0, start = 0, mode = 0;
@@ -1633,7 +1693,7 @@ function dragRow(row, p) {
     paint();
   });
   const end = e => {
-    if (id !== null && mode === 0) {                    // getippt, nicht gezogen
+    if (id !== null && mode === 0 && e.type === 'pointerup') {   // getippt, nicht gezogen (nicht abgebrochen)
       if (X.scEnumCount(p.i) || p.id === 'trk.smp' || knobSteps(p)) openPick(p);
       else openFineParam(p);
     }
@@ -2102,7 +2162,7 @@ async function smpLoadFiles(files) {
 // --- Aufnahme ---------------------------------------------------------------------------------
 // Aufgenommen wird im Audio-Faden; das Ergebnis kommt zurueck und landet im Modell und im
 // eigenen Speicher. Ohne laufenden Klang gibt es nichts aufzunehmen - darum erst PLAY.
-let recWartet = false;
+let recWartet = false, recMaxSec = 0, recFree = false;
 // Quelle: MASTER (was herauskommt), TRACK (die gewaehlte Spur hinter ihren Inserts, ohne Sends)
 // oder INPUT (Mikrofon/Line des Geraets - der Browser fragt einmal nach der Erlaubnis).
 const recSrc = {kind: 'master', stream: null, node: null, name: ''};
@@ -2146,6 +2206,7 @@ for (const b of document.querySelectorAll('.rec')) {
       if (!X.scSmpFrames(i) && !X.scSmpWanted(i)) { slot = i; break; }
     if (slot < 0) { el('recInfo').textContent = 'No free slot.'; return; }
     const takte = +b.dataset.takte;
+    recFree = !takte; recMaxSec = 0;
     const sek = takte ? takte * 4 * 60 / X.scTempoNow() : 0;        // 0 = bis STOP (oder der Vorrat voll ist)
     const source = recSrc.kind === 'master' ? -1 : recSrc.kind === 'input' ? -2 : sel;
     const name = (recSrc.kind === 'input' ? 'input ' : recSrc.kind === 'track' ? 'track' + (sel + 1) + ' ' : 'aufnahme ') + (slot + 1);
@@ -2153,8 +2214,12 @@ for (const b of document.querySelectorAll('.rec')) {
     recSrc.name = name;
     el('recStop').hidden = false;
     el('recInfo').textContent = 'recording ' + (recSrc.kind === 'track' ? 'track ' + (sel + 1) : recSrc.kind) + ' \u2026';
+    // Ein Handy-Mikrofon ist mono: als Stereo aufgenommen belegte es doppelt so viel Speicher,
+    // und eine freie Aufnahme war nach der Haelfte der Zeit zu Ende.
+    const inCh = recSrc.kind === 'input' && recSrc.stream
+      ? (recSrc.stream.getAudioTracks()[0]?.getSettings?.().channelCount || 1) : 2;
     node.port.postMessage({fn: 'rec', slot, seconds: sek, source,
-                           name: new TextEncoder().encode(name), ch: 2});
+                           name: new TextEncoder().encode(name), ch: inCh >= 2 ? 2 : 1});
   };
 }
 el('recStop').onclick = () => { if (node) node.port.postMessage({fn: 'scRecStop', args: []}); };
@@ -2164,40 +2229,68 @@ el('smpBtn').onclick = () => { smpPaint(); recSrcPaint(); el('recInfo').textCont
 // Start, Ende und Schleifenanfang samplegenau setzen. Die Punkte gehoeren dem Sample, nicht
 // der Spur; START auf der Spur verschiebt danach innerhalb dieses Ausschnitts.
 // Ziehen im Bild setzt den gewaehlten Punkt, die Tasten rücken ihn in Millisekunden.
-const se = {slot: -1, mark: 'a', zoom: 1, zero: true, a: 0, b: 0, la: 0, loop: 0, n: 1, rate: 48000};
+const se = {slot: -1, tab: 'slice', mark: 'a', slice: 0, zoom: 1, zero: true, a: 0, b: 0, la: 0, loop: 0, n: 1, rate: 48000};
+// Die Linien im Ausschnitt, mit ihrem Index im Kern: Slice s beginnt an Linie s-1.
+function seLines() {
+  const out = [];
+  for (let i = 0; i < X.scSmpCutCount(se.slot); i++) {
+    const f = X.scSmpCut(se.slot, i);
+    if (f > se.a && f < se.b) out.push({i, f});
+  }
+  return out;
+}
+function seBounds() { const l = seLines(); return [se.a, ...l.map(x => x.f), se.b]; }
 function seLoad(slot) {
   se.slot = slot; se.n = X.scSmpFrames(slot); se.rate = X.scSmpRate(slot);
   se.a = X.scSmpA(slot); se.b = X.scSmpB(slot); se.la = X.scSmpLA(slot); se.loop = X.scSmpLoop(slot);
-  se.zoom = 1; se.mark = "cursor";
-  se.cursor = Math.floor((se.a + se.b) / 2);
-  se.marker = 0;
+  se.zoom = 1; se.mark = 'a'; se.slice = 0;
+  seTab(X.scSmpCutCount(slot) || !se.a && se.b === se.n ? 'slice' : 'trim');
+}
+function seTab(t) {
+  se.tab = t;
+  for (const b of document.querySelectorAll('.setabs button')) b.classList.toggle('on', b.dataset.tab === t);
+  el('seSlicePane').hidden = t !== 'slice';
+  el('seTrimPane').hidden = t !== 'trim';
+  seDraw();
 }
 function seApply() {
   cmd('scSmpSetTrim', se.slot, se.a, se.b, se.la, se.loop);
   se.a = X.scSmpA(se.slot); se.b = X.scSmpB(se.slot); se.la = X.scSmpLA(se.slot);   // zurechtgerueckt
   seDraw();
 }
+const seSnap = f => (se.zero && f > 0 && f < se.n) ? X.scSmpZero(se.slot, f) : f;
 function seSet(mark, f) {
-  f = Math.max(0, Math.min(se.n, Math.round(f)));
-  if (se.zero && f > 0 && f < se.n) f = X.scSmpZero(se.slot, f);
-  if (mark === 'cursor') { se.cursor = f; seDraw(); return; }
+  f = seSnap(Math.max(0, Math.min(se.n, Math.round(f))));
   if (mark === 'a') se.a = Math.min(f, se.b - 2);
   else if (mark === 'b') se.b = Math.max(f, se.a + 2);
   else se.la = Math.max(se.a, Math.min(f, se.b - 2));
   seApply();
 }
-// Sichtbarer Bereich: beim Zoomen bleibt der gewaehlte Punkt in der Mitte.
+// Der Worklet bekommt die fertigen Linien, ohne die Transientensuche im Audiopfad.
+function seSendCuts(slot) {
+  if (!node) return;
+  node.port.postMessage({fn: 'scSmpCutsClear', args: [slot]});
+  for (let i = 0; i < X.scSmpCutCount(slot); i++)
+    node.port.postMessage({fn: 'scSmpCutAdd', args: [slot, X.scSmpCut(slot, i)]});
+}
+// Sichtbarer Bereich: beim Zoomen bleibt der gewaehlte Punkt (bzw. Slice) in der Mitte.
+function seFocus() {
+  if (se.tab === 'trim') return se[se.mark];
+  const b = seBounds(), s = Math.min(se.slice, b.length - 2);
+  return (b[s] + b[s + 1]) / 2;
+}
 function seView() {
   const len = Math.max(64, Math.round(se.n / se.zoom));
-  const mitte = se[se.mark];
-  let v0 = Math.round(mitte - len / 2);
+  let v0 = Math.round(seFocus() - len / 2);
   v0 = Math.max(0, Math.min(se.n - len, v0));
   return [Math.max(0, v0), len];
 }
 function seDraw() {
   const c = el('seWave'), g = c.getContext('2d');
-  const W = c.width = Math.round(c.clientWidth * (window.devicePixelRatio || 1));
-  const H = c.height = Math.round(160 * (window.devicePixelRatio || 1));
+  const dpr = window.devicePixelRatio || 1;
+  seHeadImg = null; seHead = -1;
+  const W = c.width = Math.round(c.clientWidth * dpr);
+  const H = c.height = Math.round((c.clientHeight || 200) * dpr);
   const css = getComputedStyle(document.documentElement);
   g.fillStyle = css.getPropertyValue('--panel'); g.fillRect(0, 0, W, H);
   if (se.slot < 0 || !se.n) return;
@@ -2205,131 +2298,227 @@ function seDraw() {
   const ch = X.scSmpCh(se.slot);
   const d = new Float32Array(X.memory.buffer, X.scSmpData(se.slot), se.n * ch);
   const x = f => (f - v0) / len * W;
-  // Ausschnitt hinterlegen
-  g.fillStyle = 'rgba(79,214,160,0.10)';
-  g.fillRect(x(se.a), 0, x(se.b) - x(se.a), H);
-  if (se.loop) { g.fillStyle = 'rgba(255,176,32,0.12)'; g.fillRect(x(se.la), 0, x(se.b) - x(se.la), H); }
+  const bounds = seBounds(), nSl = bounds.length - 1;
+  se.slice = Math.max(0, Math.min(nSl - 1, se.slice));
+  if (se.tab === 'slice') {
+    // Jede zweite Slice leicht hinterlegt, die gewaehlte deutlich - man sieht, was man trifft.
+    for (let k = 0; k < nSl; k++) {
+      g.fillStyle = k === se.slice ? 'rgba(251,211,141,0.20)' : (k % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0)');
+      g.fillRect(x(bounds[k]), 0, x(bounds[k + 1]) - x(bounds[k]), H);
+    }
+  } else {
+    g.fillStyle = 'rgba(79,214,160,0.10)';
+    g.fillRect(x(se.a), 0, x(se.b) - x(se.a), H);
+    if (se.loop) { g.fillStyle = 'rgba(255,176,32,0.12)'; g.fillRect(x(se.la), 0, x(se.b) - x(se.la), H); }
+  }
   // Wellenform: je Spalte Minimum und Maximum
   g.fillStyle = css.getPropertyValue('--dim');
   for (let px = 0; px < W; px++) {
     const f0 = v0 + Math.floor(px / W * len), f1 = Math.max(f0 + 1, v0 + Math.floor((px + 1) / W * len));
     let lo = 1, hi = -1;
     for (let f = f0; f < f1 && f < se.n; f++) {
-      const s = ch === 2 ? 0.5 * (d[f * 2] + d[f * 2 + 1]) : d[f];
-      if (s < lo) lo = s; if (s > hi) hi = s;
+      const v = ch === 2 ? 0.5 * (d[f * 2] + d[f * 2 + 1]) : d[f];
+      if (v < lo) lo = v; if (v > hi) hi = v;
     }
     if (hi < lo) continue;
     g.fillRect(px, (1 - hi) * H / 2, 1, Math.max(1, (hi - lo) * H / 2));
   }
-  const strich = (f, farbe) => { g.fillStyle = farbe; g.fillRect(Math.round(x(f)) - 1, 0, 3, H); };
+  const strich = (f, farbe, w = 3) => { g.fillStyle = farbe; g.fillRect(Math.round(x(f)) - (w >> 1), 0, w, H); };
   strich(se.a, css.getPropertyValue('--ok'));
   strich(se.b, css.getPropertyValue('--lock'));
-  if (se.loop) strich(se.la, css.getPropertyValue('--amber'));
-  const count = X.scSmpCutCount(se.slot);
-  const markers = el('seMarker');
-  if (markers.options.length !== count) {
-    markers.replaceChildren();
-    for (let i = 0; i < count; i++) markers.add(new Option('Marker ' + (i + 1), i));
-  }
-  se.marker = Math.max(0, Math.min(count - 1, se.marker));
-  markers.value = se.marker;
-  markers.disabled = el('seMove').disabled = el('seRemove').disabled = !count;
-  for (let i = 0; i < count; i++)
-    strich(X.scSmpCut(se.slot, i), i === se.marker ? '#fbd38d' : '#ae8cff');
-  if (se.mark === 'cursor') strich(se.cursor, '#ffffff');
+  if (se.tab === 'slice') {
+    // Linien mit Griff oben und unten: so breit, dass ein Finger sie trifft
+    const grip = Math.round(10 * dpr);
+    for (let k = 1; k < nSl; k++) {
+      const cur = k === se.slice || k === se.slice + 1;
+      const farbe = k === se.slice ? '#fbd38d' : '#ae8cff';
+      strich(bounds[k], farbe, Math.round((cur ? 3 : 2) * dpr));
+      const X0 = Math.round(x(bounds[k]));
+      g.beginPath(); g.moveTo(X0 - grip, 0); g.lineTo(X0 + grip, 0); g.lineTo(X0, grip * 1.3); g.fill();
+      g.beginPath(); g.moveTo(X0 - grip, H); g.lineTo(X0 + grip, H); g.lineTo(X0, H - grip * 1.3); g.fill();
+    }
+    // Nummern, wo Platz ist
+    g.font = `${Math.round(12 * dpr)}px ui-monospace, monospace`; g.textAlign = 'center';
+    for (let k = 0; k < nSl; k++) {
+      const x0 = x(bounds[k]), x1 = x(bounds[k + 1]);
+      if (x1 - x0 < 18 * dpr || x1 < 0 || x0 > W) continue;
+      g.fillStyle = k === se.slice ? '#fbd38d' : css.getPropertyValue('--fg');
+      g.fillText(String(k + 1), (Math.max(0, x0) + Math.min(W, x1)) / 2, 22 * dpr);
+    }
+  } else if (se.loop) strich(se.la, css.getPropertyValue('--amber'));
   const sek = f => (f / se.rate).toFixed(3);
-  el('seInfo').textContent = `Start ${sek(se.a)} s \u00b7 End ${sek(se.b)} s \u00b7 Length ${sek(se.b - se.a)} s`
-    + (se.loop ? ` \u00b7 Loop from ${sek(se.la)} s` : '') + `  \u00b7  Zoom ${se.zoom}\u00d7`
-    + (se.mark === 'cursor' ? ` \u00b7 Cursor ${sek(se.cursor)} s` : '');
+  if (se.tab === 'slice') {
+    el('seInfo').textContent = `Slice ${se.slice + 1} of ${nSl} \u00b7 ${sek(bounds[se.slice])}\u2013${sek(bounds[se.slice + 1])} s`
+      + (se.zoom > 1 ? ` \u00b7 Zoom ${se.zoom}\u00d7` : '');
+  } else {
+    el('seInfo').textContent = `Start ${sek(se.a)} s \u00b7 End ${sek(se.b)} s \u00b7 Length ${sek(se.b - se.a)} s`
+      + (se.loop ? ` \u00b7 Loop from ${sek(se.la)} s` : '') + `  \u00b7  Zoom ${se.zoom}\u00d7`;
+  }
+  sePads(nSl);
+  el('seRemove').disabled = se.slice === 0;
+  el('seClearCuts').disabled = nSl < 2;
   el('seLoop').textContent = se.loop ? 'LOOP ON' : 'LOOP OFF';
   el('seLoop').classList.toggle('on', !!se.loop);
   for (const b of document.querySelectorAll('.semark button')) b.classList.toggle('on', b.dataset.m === se.mark);
   document.querySelector('.semark button[data-m=la]').disabled = !se.loop;
 }
+// Wo das Vorhoeren gerade steht: eine Linie, die mitlaeuft. Gezeichnet wird ueber das fertige
+// Bild (kein Neuzeichnen der Wellenform je Meldung), die alte Linie stellt das Bild wieder her.
+let seHead = -1, seHeadImg = null;
+function sePlayhead(pos) {
+  const c = el('seWave');
+  if (!el('smpEdit').open || se.slot < 0) { seHead = -1; return; }
+  if (pos === seHead) return;
+  const g = c.getContext('2d');
+  if (seHeadImg) { g.putImageData(seHeadImg.img, seHeadImg.x, 0); seHeadImg = null; }
+  seHead = pos;
+  if (pos < 0) return;
+  const [v0, len] = seView();
+  const x = Math.round((pos - v0) / len * c.width);
+  if (x < 0 || x >= c.width) return;
+  const w = Math.max(2, Math.round(2 * (window.devicePixelRatio || 1)));
+  const x0 = Math.max(0, x - w);
+  seHeadImg = {x: x0, img: g.getImageData(x0, 0, Math.min(w * 2 + 1, c.width - x0), c.height)};
+  g.fillStyle = '#ffffff'; g.fillRect(x - (w >> 1), 0, w, c.height);
+}
+// Eine Taste je Slice: antippen = waehlen und hoeren. Am Handy der schnellste Weg.
+function sePads(nSl) {
+  const box = el('sePads');
+  if (box.children.length !== nSl) {
+    box.replaceChildren();
+    for (let k = 0; k < nSl; k++) {
+      const b = document.createElement('button');
+      b.textContent = k + 1;
+      b.onclick = () => { se.slice = k; seDraw(); sePlaySlice(); };
+      box.appendChild(b);
+    }
+  }
+  [...box.children].forEach((b, k) => b.classList.toggle('cur', k === se.slice));
+  const cur = box.children[se.slice];
+  if (cur && !el('smpEdit').hidden) cur.scrollIntoView?.({block: 'nearest'});
+}
+async function sePlaySlice() {
+  try { await audioOn(); } catch (e) { return; }
+  if (ctx.state === 'suspended') await ctx.resume();
+  node.port.postMessage(seLines().length && se.tab === 'slice'
+    ? {fn: 'scSmpSlicePreview', args: [se.slot, se.slice]}
+    : {fn: 'scSmpPreview', args: [se.slot]});
+}
 function openSmpEditor(slot) {
   if (!X.scSmpFrames(slot)) { el('recInfo').textContent = 'Load a sample into this slot first.'; return; }
-  seLoad(slot);
   el('seTitle').textContent = 'SAMPLE ' + (slot + 1) + '  ' + str(X.scSmpName(slot));
   el('smpEdit').showModal();
+  seLoad(slot);
   requestAnimationFrame(seDraw);
 }
 el('smpEditBtn').onclick = () => openSmpEditor(smpSel);
+for (const b of document.querySelectorAll('.setabs button')) b.onclick = () => seTab(b.dataset.tab);
 for (const b of document.querySelectorAll('.semark button')) b.onclick = () => { se.mark = b.dataset.m; seDraw(); };
+// Die Tasten ruecken ohne Einrasten - sonst springt ein kleiner Schritt zum naechsten Nulldurchgang zurueck.
+// In SLICES ruecken sie die Linie, an der die gewaehlte Slice beginnt.
 for (const b of document.querySelectorAll('#smpEdit .finebtns button')) {
   const d = +b.dataset.d;
-  let t1 = null, t2 = null;
-  const stopp = () => { clearTimeout(t1); clearInterval(t2); };
-  // Die Tasten ruecken ohne Einrasten - sonst springt ein kleiner Schritt zum naechsten Nulldurchgang zurueck.
-  const schritt = () => {
-    const z = se.zero; se.zero = false;
-    seSet(se.mark, se[se.mark] + d * se.rate / 1000);
-    se.zero = z;
-  };
-  b.addEventListener('pointerdown', ev => { ev.preventDefault(); schritt(); t1 = setTimeout(() => { t2 = setInterval(schritt, 70); }, 400); });
-  b.addEventListener('pointerup', stopp); b.addEventListener('pointercancel', stopp); b.addEventListener('pointerleave', stopp);
+  holdRepeat(b, () => {
+    const step = d * se.rate / 1000;
+    if (se.tab === 'trim') { const z = se.zero; se.zero = false; seSet(se.mark, se[se.mark] + step); se.zero = z; return; }
+    const line = seLines()[se.slice - 1];
+    if (!line) { el('seInfo').textContent = 'Slice 1 starts at START \u2013 move it under TRIM & LOOP.'; return; }
+    if (cmd('scSmpCutMove', se.slot, line.i, Math.round(line.f + step)) === 0) return;
+    seDraw();
+  });
 }
 {
+  // Im Bild: in TRIM setzt der Finger den gewaehlten Punkt. In SLICES greift er eine Linie
+  // (in ihrer Naehe), sonst waehlt ein Tipp die Slice und spielt sie; zweimal tippen teilt dort.
   const c = el('seWave');
-  let zieht = false;
-  const hin = ev => {
-    const r = c.getBoundingClientRect();
-    const [v0, len] = seView();
-    seSet(se.mark, v0 + (ev.clientX - r.left) / r.width * len);
+  let drag = null, down = null, lastTap = null;
+  const frameAt = ev => {
+    const r = c.getBoundingClientRect(), [v0, len] = seView();
+    return v0 + (ev.clientX - r.left) / r.width * len;
   };
-  // Erst setzen, dann festhalten - und das Festhalten darf scheitern, ohne den Tipp zu verschlucken.
+  const pxOf = f => { const r = c.getBoundingClientRect(), [v0, len] = seView(); return (f - v0) / len * r.width; };
   c.addEventListener('pointerdown', ev => {
-    zieht = true; hin(ev);
+    ev.preventDefault();
     try { c.setPointerCapture(ev.pointerId); } catch (e) { /* ohne Festhalten geht es auch */ }
+    down = {x: ev.clientX, y: ev.clientY, moved: false};
+    if (se.tab === 'trim') { drag = 'trim'; seSet(se.mark, frameAt(ev)); return; }
+    const r = c.getBoundingClientRect(), xp = ev.clientX - r.left;
+    let best = null, bestD = 24;
+    seLines().forEach((l, k) => { const dd = Math.abs(pxOf(l.f) - xp); if (dd < bestD) { bestD = dd; best = {i: l.i, k}; } });
+    drag = best;
+    if (best) { se.slice = best.k + 1; seDraw(); }
   });
-  c.addEventListener('pointermove', ev => { if (zieht) hin(ev); });
-  c.addEventListener('pointerup', () => { zieht = false; });
-  c.addEventListener('pointercancel', () => { zieht = false; });
+  c.addEventListener('pointermove', ev => {
+    if (!down) return;
+    if (Math.abs(ev.clientX - down.x) > 6) down.moved = true;
+    if (drag === 'trim') { seSet(se.mark, frameAt(ev)); return; }
+    if (drag && down.moved && X.scSmpCutMove(se.slot, drag.i, Math.round(frameAt(ev)))) seDraw();
+  });
+  const up = ev => {
+    if (!down) return;
+    const wasDrag = drag, moved = down.moved;
+    drag = null; down = null;
+    if (ev.type !== 'pointerup' || wasDrag === 'trim') return;
+    if (wasDrag) {
+      if (moved) {                                       // losgelassen: einrasten, dann dem Klang-Kern geben
+        const f = X.scSmpCut(se.slot, wasDrag.i), g2 = seSnap(f);
+        if (g2 !== f) X.scSmpCutMove(se.slot, wasDrag.i, g2);
+        seSendCuts(se.slot); seDraw();
+      } else sePlaySlice();
+      return;
+    }
+    if (moved) return;
+    const f = frameAt(ev), now = performance.now();
+    if (lastTap && now - lastTap.t < 350 && Math.abs(ev.clientX - lastTap.x) < 24) {
+      lastTap = null;                                    // zweimal getippt: hier teilen
+      const i = cmd('scSmpCutAdd', se.slot, seSnap(Math.round(f)));
+      if (i >= 0) { se.slice = X.scSmpSliceAt(se.slot, X.scSmpCut(se.slot, i)); seDraw(); }
+      return;
+    }
+    lastTap = {t: now, x: ev.clientX};
+    se.slice = X.scSmpSliceAt(se.slot, f); seDraw(); sePlaySlice();
+  };
+  c.addEventListener('pointerup', up);
+  c.addEventListener('pointercancel', up);
 }
 el('seZoomIn').onclick = () => { se.zoom = Math.min(256, se.zoom * 2); seDraw(); };
 el('seZoomOut').onclick = () => { se.zoom = Math.max(1, se.zoom / 2); seDraw(); };
 el('seLoop').onclick = () => {
   se.loop = se.loop ? 0 : 1;
-  if (se.loop && se.mark === 'la') se.mark = 'a';
+  if (!se.loop && se.mark === 'la') se.mark = 'a';
   seApply();
 };
 el('seZero').onclick = () => { se.zero = !se.zero; el('seZero').classList.toggle('on', se.zero); };
-// Der Worklet bekommt die fertigen Marker, ohne die Transientensuche im Audiopfad.
-function seSendCuts(slot) {
-  if (!node) return;
-  node.port.postMessage({fn: 'scSmpCutsClear', args: [slot]});
-  for (let i = 0; i < X.scSmpCutCount(slot); i++)
-    node.port.postMessage({fn: 'scSmpCutAdd', args: [slot, X.scSmpCut(slot, i)]});
-}
-el('seMarker').onchange = () => {
-  se.marker = +el('seMarker').value;
-  se.mark = 'cursor'; se.cursor = X.scSmpCut(se.slot, se.marker); seDraw();
-};
-el('seGrid').onclick = () => { cmd('scSmpSliceGrid', se.slot, +el('seGridCount').value); seDraw(); };
+el('seGrid').onclick = () => { cmd('scSmpSliceGrid', se.slot, +el('seGridCount').value); se.slice = 0; seDraw(); };
 el('seTransients').onclick = () => {
-  X.scSmpSliceTransients(se.slot);
-  seSendCuts(se.slot);
-  seDraw();
+  const n = X.scSmpSliceTransients(se.slot);
+  seSendCuts(se.slot); se.slice = 0; seDraw();
+  if (!n) el('seInfo').textContent = 'No clear hits found \u2013 try EVEN GRID.';
 };
+// SPLIT teilt die gewaehlte Slice in der Mitte, MERGE nimmt ihre Anfangslinie weg.
 el('seAdd').onclick = () => {
-  const i = X.scSmpCutAdd(se.slot, se.cursor);
-  if (i < 0) return;
-  se.marker = i;
-  if (node) node.port.postMessage({fn: 'scSmpCutAdd', args: [se.slot, se.cursor]});
+  const b = seBounds(), s0 = b[se.slice], s1 = b[se.slice + 1];
+  const i = cmd('scSmpCutAdd', se.slot, seSnap(Math.round((s0 + s1) / 2)));
+  if (i < 0) { el('seInfo').textContent = 'This slice is too short to split (or 64 slices reached).'; return; }
   seDraw();
 };
-el('seMove').onclick = () => { cmd('scSmpCutMove', se.slot, se.marker, se.cursor); seDraw(); };
-el('seRemove').onclick = () => { cmd('scSmpCutRemove', se.slot, se.marker); seDraw(); };
+el('seRemove').onclick = () => {
+  const line = seLines()[se.slice - 1];
+  if (!line) return;
+  cmd('scSmpCutRemove', se.slot, line.i); se.slice--; seDraw();
+};
+el('seClearCuts').onclick = () => { cmd('scSmpCutsClear', se.slot); se.slice = 0; seDraw(); };
 el('seChop').onclick = () => {
   if (sel >= FXT) return;
   if (X.scSetSampleMode) cmd('scSetSampleMode', sel, 1);
   else cmd('scSetMachine', sel, 4);
   cmd('scSet', sel, smpSlot(), se.slot);
   buildParams();
-  el('seInfo').textContent = 'Assigned to track ' + (sel + 1) + ' for Slice playback.';
+  el('seInfo').textContent = 'Track ' + (sel + 1) + ' now plays this sample slice by slice.';
 };
 function seLocks(seed) {
   if (sel >= FXT || !slicePlayback(sel) || X.scGet(sel, smpSlot()) !== se.slot) {
-    el('seInfo').textContent = 'Assign this slot with Slice playback first.';
+    el('seInfo').textContent = 'Tap SLICE PLAYBACK first.';
     return;
   }
   const count = X.scSliceLocks(sel, seed);
@@ -2363,14 +2552,7 @@ el('seUndo').onclick = () => {
   buildPads(); buildParams();
   el('seInfo').textContent = 'Slice locks restored.';
 };
-el('sePlay').onclick = async () => {
-  try { await audioOn(); } catch (e) { return; }
-  if (ctx.state === 'suspended') await ctx.resume();
-  const sliced = se.mark === 'cursor' && X.scSmpCutCount(se.slot);
-  node.port.postMessage(sliced
-    ? {fn: 'scSmpSlicePreview', args: [se.slot, X.scSmpSliceAt(se.slot, se.cursor)]}
-    : {fn: 'scSmpPreview', args: [se.slot]});
-};
+el('sePlay').onclick = () => sePlaySlice();
 el('seClose').onclick = () => {
   if (node) node.port.postMessage({fn: 'scSmpPreviewStop', args: []});
   el('smpEdit').close(); smpPaint();
@@ -3047,6 +3229,9 @@ el('setSmp').onclick = () => { el('set').close(); el('smpBtn').click(); };
 // --- Einstellungen -----------------------------------------------------------------------------
 // Fuer die Browser-Tests: das Projekt als Text, ohne Fenster.
 window.synthcityDoc = () => projectText();
+// Fuer die Tests: die Linien der offenen Slice-Bearbeitung (Bilder ab Sample-Anfang) und die Laenge.
+window.synthcityCuts = () => ({lines: seLines().map(x => x.f), n: se.n});
+window.synthcityPlayhead = () => seHead;
 const volP = () => P.find(p => p.id === 'master.vol');
 function setPaint() {
   const vp = volP();

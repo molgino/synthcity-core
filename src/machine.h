@@ -78,6 +78,8 @@ struct Machine {
     virtual int   def(int k) const { (void)k; return 64; }
     // Spielt die Machine ein Sample aus dem Vorrat? Nur dann braucht die Spur trk.smp.
     virtual bool  usesSample() const { return false; }
+    // Wo der Lesekopf steht (Bilder ab Sample-Anfang), fuer die Anzeige; -1 = kein Sample.
+    virtual int   playPos(const MState&) const { return -1; }
     // Hat Regler k feste Stufen (n > 0)? Dann ist Stufe i der Wert i * 128 / n + 64 / n.
     virtual int   steps(int k) const { (void)k; return 0; }
     const char* labelA() const { return label(0); }
@@ -404,6 +406,10 @@ inline float& machTempo() { static float t = 120.0f; return t; }
 // Tonhoehe geht mit), TIME dehnt es granular, so dass Tempo und Tonhoehe getrennt sind - die
 // Note stimmt dann nur noch, die Dauer kommt aus Sample-BPM und Projekt-Tempo.
 struct MachSmpl : Machine {
+    int playPos(const MState& m) const override {
+        const St& st = m.as<St>();
+        return st.done ? -1 : (int)st.pos;
+    }
     struct St {
         double pos;                 // Lesekopf (Quelle, in Bildern)
         double gp[2];               // Startpunkt der beiden Koerner (TIME)

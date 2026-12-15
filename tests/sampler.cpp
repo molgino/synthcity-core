@@ -148,7 +148,41 @@ static void testPoolCompact() {
     scSmpClear();
 }
 
+// Vorhoeren meldet, wo der Lesekopf steht - fuer den Zeiger im Editor.
+static void testPreviewPos() {
+    scSmpClear();
+    static float d[48000];
+    for (int i = 0; i < 48000; i++) d[i] = 0.3f;
+    CHECK(scSmpSet(0, d, 48000, 48000, "pv", 0, 1));
+    CHECK(scSmpPreviewPos() == -1);
+    scSmpPreview(0);
+    static float out[4800 * 2];
+    scRender(out, 4800);
+    const int p1 = scSmpPreviewPos();
+    CHECK(p1 > 4000 && p1 <= 4800);
+    scRender(out, 4800);
+    CHECK(scSmpPreviewPos() > p1);
+    for (int k = 0; k < 12; k++) scRender(out, 4800);       // ueber das Ende hinaus
+    CHECK(scSmpPreviewPos() == -1);
+    scSmpPreviewStop();
+    scSmpClear();
+}
+
+// Eine freie Aufnahme holt sich vorher den Platz ersetzter Klaenge zurueck.
+static void testRecordReclaims() {
+    scSmpClear();
+    static float big[SMP_POOL / 4];
+    for (int k = 0; k < 3; k++) CHECK(scSmpSet(0, big, SMP_POOL / 4, 48000, "a", 0, 1));   // 3/4 belegt, 1/4 lebt
+    CHECK(gEng.pool.freeFrames() == SMP_POOL / 4);
+    const int frames = scRecStartSrc(1, 0.0f, "rec", 1, -1);
+    CHECK(frames >= SMP_POOL / 2);                          // ohne Zurueckholen: nur ein Viertel
+    scRecStop();
+    scSmpClear();
+}
+
 int main() {
+    testPreviewPos();
+    testRecordReclaims();
     testPoolCompact();
     testSlices();
     testSampleModeAndBpm();

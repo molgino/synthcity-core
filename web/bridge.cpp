@@ -559,6 +559,7 @@ int   scSmpZero(int i, int f) { return gEng.pool.zeroCross(i, f); }
 void  scSmpPreview(int i)     { gEng.preview(i); }
 void  scSmpPreviewStop()      { gEng.previewStop(); }
 int   scSmpPreviewing()       { return gEng.previewing() ? 1 : 0; }
+int   scSmpPreviewPos()       { return gEng.previewPos(); }
 
 int scSmpCutCount(int slot) { return scSmpFrames(slot) ? gEng.pool.s[slot].cutCount : 0; }
 int scSmpCut(int slot, int i) {
