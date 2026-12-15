@@ -111,6 +111,7 @@ int  scFxTrack() { return NTRACKS; }
 int  scStepGet(int t, int s) { return TR(t).s[s].on; }
 void scStepSet(int t, int s, int on) { TRW(t).s[s].on = (uint8_t)(t == NTRACKS && on ? 2 : on); }
 int  scNLocks(int t, int s) { return TR(t).s[s].nLock; }
+int  scMaxLocks() { return NLOCKS; }
 int  scLockSlot(int t, int s, int i) { return TR(t).s[s].lock[i].slot; }
 int  scLockVal(int t, int s, int i)  { return TR(t).s[s].lock[i].val; }
 int  scLockSlide(int t, int s, int i){ return TR(t).s[s].lock[i].slide; }
@@ -119,19 +120,21 @@ int  scLockGet(int t, int s, int slot) {
     const Lock* l = TR(t).s[s].findLock(slot);
     return l ? l->val : -32768;
 }
-void scLockSet(int t, int s, int slot, int v, int slide) {
+int scLockSet(int t, int s, int slot, int v, int slide) {
     if (t < NTRACKS) {
         int p = paramOfSlot(PS_TRACK, slot);
-        if (p < 0 || slot >= insertParamSlot(0)) return;
+        if (p < 0 || slot >= insertParamSlot(0)) return 0;
         if (isExtendedVoiceParam(p)) v = clampParam(p, v);
     }
     if (t == NTRACKS) {
         int p = paramOfSlot(PS_GLOBAL, slot);
-        if (p < 0 || !fxLockable(p)) return;
+        if (p < 0 || !fxLockable(p)) return 0;
     }
     Step& st = TRW(t).s[s];
-    st.setLock(slot, (int16_t)v, (uint8_t)(t == NTRACKS ? 0 : slide));
+    // Voll (NLOCKS verschiedene Regler auf diesem Step): 0 - die Oberflaeche sagt es dann.
+    if (!st.setLock(slot, (int16_t)v, (uint8_t)(t == NTRACKS ? 0 : slide))) return 0;
     if (t == NTRACKS) st.on = 2;
+    return 1;
 }
 void scLockClear(int t, int s, int slot) {
     Step& st = TRW(t).s[s];

@@ -6,7 +6,7 @@
 #include "doc.h"
 #include "scale.h"
 
-enum { NTRACKS = 8, NSTEPS = 128, NPATTERNS = 16, NLOCKS = 12, NSCENES = 2, NSCLOCK = 16 };
+enum { NTRACKS = 8, NSTEPS = 128, NPATTERNS = 16, NLOCKS = 24, NSCENES = 2, NSCLOCK = 16 };
 
 struct Lock {
     uint16_t slot;      // Slot des Spurparameters (Reihenfolge der Tabelle)

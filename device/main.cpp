@@ -1223,6 +1223,12 @@ static void editParam(int p, int dir, bool coarse) {
     if (asScene) {
         scSceneSet(U.scene, U.sel, slotOf(p), nv);
     } else if (asLock) {
+        // Voller Step: sagen statt stillschweigend nichts tun (gemeldet: Lock-Modus "geht nicht mehr")
+        if (lv == -32768 && scNLocks(U.sel, U.cur) >= NLOCKS) {
+            U.aEdited = true;
+            toast("Step %d has %d locks - clear one first", U.cur + 1, NLOCKS);
+            return;
+        }
         if (U.sel < FXT && !scStepGet(U.sel, U.cur)) scStepSet(U.sel, U.cur, 2);   // trigless: nur Werte
         scLockSet(U.sel, U.cur, slotOf(p), nv, 0);
         U.aEdited = true;
@@ -2489,7 +2495,7 @@ static void handleValuePicker() {
     int slot = slotOf(p.param), value = p.values[p.selected];
     if (p.step) {
         if (lockValue(p.param, U.cur) == -32768 && scNLocks(U.sel, U.cur) >= NLOCKS) {
-            toast("This step has no room for more locks");
+            toast("Step %d has %d locks - clear one first", U.cur + 1, NLOCKS);
             return;
         }
         if (!scStepGet(U.sel, U.cur)) scStepSet(U.sel, U.cur, 2);
