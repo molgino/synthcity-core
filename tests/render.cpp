@@ -3,6 +3,7 @@
 #include "../src/engine.h"
 #include "../src/text.h"
 #include "../src/wav.h"
+#include "../src/factory.h"
 #include <stdio.h>
 #include <math.h>
 #include <initializer_list>
@@ -1288,6 +1289,12 @@ int main() {
         e.P.pat[0].fx.len = 16;
     }
 
+    // Die Machine-Tests pruefen POLY im klassischen Aufbau (zwei Oszillatoren SAW+PULSE, wie die
+    // Tabelle es vorgibt); machineSelect startet seit der Sinus-Vorgabe mit nur einem Sinus.
+    auto polyClassic = [](int16_t* p) {
+        for (int i = 0; i < NPARAMS; i++)
+            if (!strncmp(PARAMS[i].id, "trk.poly", 8)) p[paramSlot(i)] = PARAMS[i].def;
+    };
     grp("Machines mit acht Reglern, Ladder, Base-Width");
     {
         static float a[24000 * 2], b2[24000 * 2];
@@ -1296,6 +1303,7 @@ int main() {
             e.prepare(48000.0f); setupBeat(e, note);
             Track& t = e.P.pat[0].t[0];
             machineSelect(t.p, mach);
+            if (mach == 0) polyClassic(t.p);
             for (int k = 0; k < MACH_KNOBS; k++) t.p[knobSlot(k)] = (int16_t)PARAMS[paramOfSlot(PS_TRACK, knobSlot(k))].def;
             t.p[SL("trk.flt.freq")] = 127; t.p[SL("trk.amp.sus")] = 100; t.p[SL("trk.amp.dec")] = 127; t.p[SL("trk.len")] = 98;
             for (auto& w : werte) t.p[SL(w.first)] = (int16_t)w.second;
@@ -1855,6 +1863,7 @@ int main() {
         };
         float* a = buf(24000);
         Track& poly = sustained(0);
+        polyClassic(poly.p);
         poly.p[SL("trk.poly1.level")] = 0;
         poly.p[SL("trk.poly2.wave")] = 3;
         poly.p[SL("trk.src.g")] = 0;
@@ -1885,6 +1894,71 @@ int main() {
             "FM operator B2 has its own ratio and fine tuning");
         chk(rms(a, 3000) > 40 * rms(a + 18000 * 2, 4000),
             "An independent FM operator envelope shapes the output");
+
+        // POLY beginnt beim Umschalten mit einem reinen Sinus - ohne Obertoene.
+        {
+            Track& sine = sustained(0);
+            sine.p[SL("trk.src.g")] = 0;      // gleich wie machineSelect - hier ausdruecklich
+            e.start();
+            e.render(a, 24000);
+            const float f1 = bin(a + 4000 * 2, 16000, 440.0f, 48000), f2 = bin(a + 4000 * 2, 16000, 880.0f, 48000),
+                        f3 = bin(a + 4000 * 2, 16000, 1320.0f, 48000);
+            chk(f1 > 0.01f && f2 < f1 * 0.02f && f3 < f1 * 0.02f, "POLY starts as a pure sine after selecting it");
+            chk(sine.p[SL("trk.poly1.wave")] == 3 && sine.p[SL("trk.poly2.level")] == 0 && sine.p[knobSlot(6)] == 0
+                && sine.p[knobSlot(7)] == 0, "POLY init: sine, oscillator 2 silent, no drift or drive");
+        }
+        // Was die Oberflaeche zeigt: doppelte Regler weg, FM-Operatoren mit echten Werten.
+        {
+            int16_t p[TRACK_PARAM_CAP];
+            for (int i = 0; i < NPARAMS; i++) if (PARAMS[i].scope == PS_TRACK) p[paramSlot(i)] = PARAMS[i].def;
+            machineSelect(p, 0);
+            const int shape = paramFind("trk.src.b"), pw = paramFind("trk.src.c"), osc2 = paramFind("trk.src.d"),
+                      wave1 = paramFind("trk.poly1.wave"), detune = paramFind("trk.src.a");
+            chk(!sourceParamShown(shape, p) && !sourceParamShown(pw, p) && !sourceParamShown(osc2, p)
+                && sourceParamShown(wave1, p) && sourceParamShown(detune, p),
+                "POLY shows the oscillators, not the duplicate SHAPE/PW/OSC2 controls");
+            p[SL("trk.poly1.wave")] = 0;
+            chk(sourceParamShown(shape, p), "POLY shows SHAPE once an oscillator mixes SAW+PULSE");
+            p[SL("trk.src.d")] = 80;
+            chk(sourceParamShown(osc2, p), "an old project keeps its OSC2 transpose visible");
+
+            machineSelect(p, 1);
+            chk(!sourceParamShown(paramFind("trk.src.a"), p) && !sourceParamShown(paramFind("trk.src.f"), p)
+                && sourceParamShown(paramFind("trk.src.c"), p), "FM hides RATIO/LEVEL macros, keeps ALGO");
+            const int atk = paramFind("trk.fm2.atk");
+            p[SL("trk.fm2.env")] = 0;
+            chk(!sourceParamShown(atk, p), "FM operator envelope rows hide while ENV is off");
+            p[SL("trk.fm2.env")] = 1;
+            chk(sourceParamShown(atk, p), "FM operator envelope rows appear when ENV is on");
+            p[knobSlot(0)] = 24;      // RATIO 2 = 2.00
+            p[knobSlot(5)] = 40;      // RATIO 3+4 = 3.00
+            chk(sourceShownValue(paramFind("trk.fm1.ratio"), p, 0) == 100
+                && sourceShownValue(paramFind("trk.fm2.ratio"), p, 0) == 200
+                && sourceShownValue(paramFind("trk.fm3.ratio"), p, 0) == 300
+                && sourceShownValue(paramFind("trk.fm4.ratio"), p, 0) == 600
+                && sourceShownValue(paramFind("trk.fm2.ratio"), p, 350) == 350
+                && sourceShownValue(paramFind("trk.fm1.level"), p, -1) == 100,
+                "FM operators show the ratio and level they actually play");
+        }
+        // FM: DETUNE wirkt auch auf ein eingestelltes Verhaeltnis - anfassen aendert den Klang nicht.
+        {
+            static float b[12000 * 2];     // buf() ist ein einziger Puffer - hier braucht es zwei
+            auto fmTon = [&](int explicitRatio, float* out) {
+                Track& t = sustained(1);
+                t.p[knobSlot(2)] = 7 * 16 + 1;                  // ALGO 8: alle Operatoren klingen
+                t.p[knobSlot(0)] = 24; t.p[knobSlot(1)] = 127;  // OP2 2:1, voll
+                t.p[knobSlot(4)] = 0;  t.p[knobSlot(3)] = 127;  // OP3/4 stumm, DETUNE +30 ct
+                for (int o = 1; o <= 4; o++) { char id[24]; snprintf(id, sizeof id, "trk.fm%d.ratio", o); t.p[SL(id)] = 0;
+                    snprintf(id, sizeof id, "trk.fm%d.level", o); t.p[SL(id)] = -1;
+                    snprintf(id, sizeof id, "trk.fm%d.env", o); t.p[SL(id)] = 0; }
+                t.p[SL("trk.fm2.ratio")] = (int16_t)explicitRatio;
+                e.start(); e.render(out, 12000);
+            };
+            fmTon(0, a); fmTon(200, b);
+            float d = 0, r = 0;
+            for (int i = 0; i < 12000 * 2; i++) { d += (a[i] - b[i]) * (a[i] - b[i]); r += a[i] * a[i]; }
+            chk(r > 0 && d < r * 1e-6f, "FM: setting a ratio by hand keeps the DETUNE");
+        }
 
         Track& filter = sustained(0);
         filter.p[SL("trk.poly1.wave")] = 3;
@@ -2044,6 +2118,42 @@ int main() {
             chk(bad == 0, "Signal stimmt mit der Referenz ueberein");
             free(d);
         }
+    }
+
+    grp("Werksklaenge und Werks-Kits");
+    {
+        int n; const FactorySound* fs = factorySounds(n);
+        chk(n >= 20, "zu wenige Werksklaenge");
+        const int N = 48000;
+        float* a = buf(N);
+        for (int i = 0; i < n; i++) {
+            e.prepare(48000.0f); setupBeat(e, 60);
+            Track& t = e.P.pat[0].t[0];
+            const int note = t.p[SL("trk.note")];
+            chk(factorySoundApply(i, t), fs[i].name);                    // Zeile laesst sich lesen
+            chk(t.p[SL("trk.note")] != note || strstr(fs[i].spec, "trk.note=60"), "Werksklang setzt seine Note nicht");
+            e.mute[0] = false;
+            e.start(); e.render(a, N);
+            float pk = 0; for (int k = 0; k < N * 2; k++) pk = fabsf(a[k]) > pk ? fabsf(a[k]) : pk;
+            char msg[96]; snprintf(msg, sizeof msg, "%s: Spitze %.3f ausserhalb 0.05 .. 1.0", fs[i].name, (double)pk);
+            chk(sane(a, N * 2) && pk > 0.05f && pk < 1.0f, msg);
+        }
+        int nk; const FactoryKit* k = factoryKits(nk);
+        chk(nk >= 4, "zu wenige Werks-Kits");
+        for (int i = 0; i < nk; i++) {
+            for (int t = 0; t < NTRACKS; t++)
+                chk(factorySoundFind(k[i].sounds[t]) >= 0, k[i].sounds[t]);
+            e.prepare(48000.0f); setupBeat(e, 60);
+            e.P.pat[0].t[0].s[3].on = 1;
+            const int steps0 = e.P.pat[0].t[0].s[3].on, len0 = e.P.pat[0].t[0].len;
+            chk(factoryKitApply(i, e.P.pat[0]), k[i].name);
+            chk(e.P.pat[0].t[0].s[3].on == steps0 && e.P.pat[0].t[0].len == len0, "ein Kit veraendert die Steps");
+        }
+        // Ein Werksklang fasst den Sample-Platz der Spur nicht an
+        e.prepare(48000.0f); setupBeat(e, 60);
+        e.P.pat[0].t[0].p[SL("trk.smp")] = 5;
+        factorySoundApply(factorySoundFind("Kick"), e.P.pat[0].t[0]);
+        chk(e.P.pat[0].t[0].p[SL("trk.smp")] == 5, "Werksklang ueberschreibt den Sample-Platz");
     }
 
     printf(fails ? "\nFEHLGESCHLAGEN: %d von %d Pruefungen\n" : "\nOK: %d Pruefungen ok, %d Fehler\n",

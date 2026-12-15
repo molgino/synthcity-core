@@ -77,7 +77,7 @@ static void openDetail(DetailKind kind, int param) {
     case DETAIL_AMP: select("AMP ENVELOPE", "trk.amp", amp, 4); break;
     case DETAIL_MOD: select("MOD ENVELOPE", "trk.menv", mod, 4); break;
     case DETAIL_OPERATOR: {
-        static const char* titles[] = {"FM OPERATOR C", "FM OPERATOR A", "FM OPERATOR B1", "FM OPERATOR B2"};
+        static const char* titles[] = {"FM OPERATOR 1", "FM OPERATOR 2", "FM OPERATOR 3", "FM OPERATOR 4"};
         const int index = id[6] - '1';
         snprintf(group, sizeof group, "trk.fm%d", index + 1);
         select(titles[index], group, fm, 8);

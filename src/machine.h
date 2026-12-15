@@ -102,7 +102,9 @@ struct MachPoly : Machine {
         return l[k & 7];
     }
     int def(int k) const override {
-        static const int d[MACH_KNOBS] = {64, 64, 0, 64, 0, 0, 24, 16};
+        // Beim Umschalten auf POLY: sauberer Start (kein Drift, kein Drive) - der Sinus
+        // kommt aus polyInit, siehe machineSelect.
+        static const int d[MACH_KNOBS] = {64, 64, 0, 64, 0, 0, 0, 0};
         return d[k & 7];
     }
     struct OscSlots { int wave, level, tune, fine, width; };
@@ -246,20 +248,20 @@ struct MachFm : Machine {
     struct Algo { uint8_t mod[4]; uint8_t car; const char* bild; };
     static const Algo& alg(int a) {
         static const Algo t[8] = {
-            {{1 << OA, 1 << OB1, 1 << OB2, 0}, 1 << OC,                         "B2>B1>A>C"},
-            {{(1 << OB1) | (1 << OA), 0, 1 << OB2, 0}, 1 << OC,                "B2>B1, B1+A>C"},
-            {{1 << OA, 0, 1 << OB2, 0}, (1 << OC) | (1 << OB1),                "A>C + B2>B1"},
-            {{1 << OA, (1 << OB1) | (1 << OB2), 0, 0}, 1 << OC,                "B1+B2>A>C"},
-            {{1 << OA, 1 << OB1, 1 << OB2, 0}, (1 << OC) | (1 << OA),          "B2>B1>A>C, A out"},
-            {{1 << OB1, 1 << OB2, 0, 0}, (1 << OC) | (1 << OA),                "B1>C + B2>A"},
-            {{1 << OB2, 1 << OB2, 1 << OB2, 0}, (1 << OC) | (1 << OA) | (1 << OB1), "B2>C,A,B1"},
-            {{0, 0, 0, 0}, 0x0F,                                               "C+A+B1+B2"}};
+            {{1 << OA, 1 << OB1, 1 << OB2, 0}, 1 << OC,                         "4>3>2>1"},
+            {{(1 << OB1) | (1 << OA), 0, 1 << OB2, 0}, 1 << OC,                "4>3, 3+2>1"},
+            {{1 << OA, 0, 1 << OB2, 0}, (1 << OC) | (1 << OB1),                "2>1 + 4>3"},
+            {{1 << OA, (1 << OB1) | (1 << OB2), 0, 0}, 1 << OC,                "3+4>2>1"},
+            {{1 << OA, 1 << OB1, 1 << OB2, 0}, (1 << OC) | (1 << OA),          "4>3>2>1, 2 out"},
+            {{1 << OB1, 1 << OB2, 0, 0}, (1 << OC) | (1 << OA),                "3>1 + 4>2"},
+            {{1 << OB2, 1 << OB2, 1 << OB2, 0}, (1 << OC) | (1 << OA) | (1 << OB1), "4>1,2,3"},
+            {{0, 0, 0, 0}, 0x0F,                                               "1+2+3+4"}};
         return t[a & 7];
     }
     const char* name() const override { return "FM"; }
     int steps(int k) const override { return k == 2 ? 8 : (k == 0 || k == 5 ? 16 : 0); }
     const char* label(int k) const override {
-        static const char* l[MACH_KNOBS] = {"RATIO A", "LEVEL A", "ALGO", "DETUNE", "LEVEL B", "RATIO B", "FEEDBACK", "MOD DECAY"};
+        static const char* l[MACH_KNOBS] = {"RATIO 2", "LEVEL 2", "ALGO", "DETUNE", "LEVEL 3+4", "RATIO 3+4", "FEEDBACK 4", "MOD DECAY"};
         return l[k & 7];
     }
     int def(int k) const override {
@@ -304,8 +306,11 @@ struct MachFm : Machine {
         // Index als Modulator: bis ~3,5 Umdrehungen (unten wie die alte 2-Operator-FM); als Traeger: Lautstaerke
         float vol[4] = {1.0f, lA, lB, lB};
         const OperatorSlots* op = operators();
+        // DETUNE gilt fuer jeden Operator, ob sein Verhaeltnis eingestellt ist oder nicht -
+        // sonst verschwaende die Verstimmung, sobald man ein Verhaeltnis anfasst.
+        const float detOf[4] = {1.0f, det, 1.0f / det, det};
         for (int o = 0; o < 4; o++) {
-            if (p[op[o].ratio] > 0) inc[o] = hz * p[op[o].ratio] * (0.01f / sr);
+            if (p[op[o].ratio] > 0) inc[o] = hz * p[op[o].ratio] * (0.01f / sr) * detOf[o];
             if (p[op[o].fine] != 0) inc[o] *= exp2f(p[op[o].fine] / 1200.0f);
             if (inc[o] > 0.49f && (p[op[o].ratio] > 0 || p[op[o].fine] != 0)) inc[o] = 0.49f;
             if (p[op[o].level] >= 0) vol[o] = p[op[o].level] * 0.01f;
@@ -699,6 +704,20 @@ inline int trackMachine(const int16_t* params) {
 }
 inline bool slicePlayback(int machine) { return machine == MACHINE_SLICE || machine == MACHINE_LEGACY_CHOP; }
 
+// Ein frischer POLY-Klang: ein Sinus, der zweite Oszillator leise (SAW, zum Aufdrehen).
+// Gilt beim Umschalten auf POLY und fuer ein neues, leeres Projekt - NICHT beim Laden:
+// Dateien speichern nur, was vom Tabellen-Grundwert abweicht, und muessen so klingen wie immer.
+inline void polyInit(int16_t* tp) {
+    static const int w1 = paramSlot(paramFind("trk.poly1.wave")), l1 = paramSlot(paramFind("trk.poly1.level")),
+                     t1 = paramSlot(paramFind("trk.poly1.tune")), f1 = paramSlot(paramFind("trk.poly1.fine")),
+                     p1 = paramSlot(paramFind("trk.poly1.pw")),
+                     w2 = paramSlot(paramFind("trk.poly2.wave")), l2 = paramSlot(paramFind("trk.poly2.level")),
+                     t2 = paramSlot(paramFind("trk.poly2.tune")), f2 = paramSlot(paramFind("trk.poly2.fine")),
+                     p2 = paramSlot(paramFind("trk.poly2.pw"));
+    tp[w1] = 3; tp[l1] = 100; tp[t1] = 0; tp[f1] = 0; tp[p1] = 0;     // 3 = SINE
+    tp[w2] = 1; tp[l2] = 0;   tp[t2] = 0; tp[f2] = 0; tp[p2] = 0;     // 1 = SAW, aus
+}
+
 // Eine andere Machine waehlen heisst: ihre beiden Regler fangen bei IHREN Grundwerten an.
 // Sonst steht der Sampler beim Umschalten mitten im Sample.
 inline void machineSelect(int16_t* trackParams, int mach) {
@@ -712,4 +731,58 @@ inline void machineSelect(int16_t* trackParams, int mach) {
         trackParams[MachSmpl::slotBpm()] = SAMPLE_BPM_AUTO;
     }
     for (int k = 0; k < MACH_KNOBS; k++) trackParams[knobSlot(k)] = (int16_t)m->def(k);
+    if (mach == 0) polyInit(trackParams);
+}
+
+// --- Was die Oberflaeche zeigt -----------------------------------------------------------------
+// POLY und FM haben zwei Ebenen: die acht Machine-Regler (aeltere Projekte) und die Regler je
+// Oszillator/Operator. Gezeigt wird nur, was man braucht: die doppelten Regler verschwinden,
+// sobald sie nichts tun, und ein FM-Operator zeigt sein echtes Verhaeltnis statt "LINKED".
+// Klang und Datei bleiben dabei unveraendert.
+inline bool sourceParamShown(int p, const int16_t* tp) {
+    if (p < 0 || p >= NPARAMS) return false;
+    const ParamDef& d = PARAMS[p];
+    const int mach = trackMachine(tp);
+    if (!sourceParamVisible(d.id, mach)) return false;
+    if (mach == 0) {
+        static const int w1 = paramSlot(paramFind("trk.poly1.wave")), w2 = paramSlot(paramFind("trk.poly2.wave")),
+                         p1 = paramSlot(paramFind("trk.poly1.pw")), p2 = paramSlot(paramFind("trk.poly2.pw"));
+        if (!strcmp(d.id, "trk.src.b")) {                        // SHAPE: nur fuer SAW/PULSE-Mischung
+            const bool autoPw = tp[knobSlot(2)] == 0;              // oder Puls mit AUTO-Breite
+            return tp[w1] == 0 || tp[w2] == 0 || (autoPw && ((tp[w1] == 2 && !tp[p1]) || (tp[w2] == 2 && !tp[p2])));
+        }
+        if (!strcmp(d.id, "trk.src.c")) return tp[knobSlot(2)] != 0;    // PW der Machine: nur alte Projekte
+        if (!strcmp(d.id, "trk.src.d")) return tp[knobSlot(3)] != 64;   // OSC2-Halbtoene: dito
+    }
+    if (mach == 1) {
+        if (!strncmp(d.id, "trk.src.", 8) && strchr("abef", d.id[8]) && !d.id[9]) return false;
+        if (!strncmp(d.id, "trk.fm", 6)) {
+            const char* f = d.id + 8;
+            if (!strcmp(f, "atk") || !strcmp(f, "dec") || !strcmp(f, "sus") || !strcmp(f, "rel")) {
+                char id[24]; snprintf(id, sizeof id, "trk.fm%c.env", d.id[6]);
+                return tp[paramSlot(paramFind(id))] > 0;
+            }
+        }
+    }
+    return true;
+}
+// Der Wert, den die Oberflaeche zeigt und von dem aus sie aendert. Bei FM heisst Verhaeltnis 0
+// bzw. Pegel -1 "folgt den Machine-Reglern" - gezeigt wird dann, was tatsaechlich klingt.
+inline int sourceShownValue(int p, const int16_t* tp, int raw) {
+    if (p < 0 || p >= NPARAMS || trackMachine(tp) != 1) return raw;
+    const char* id = PARAMS[p].id;
+    if (strncmp(id, "trk.fm", 6) || id[6] < '1' || id[6] > '4' || id[7] != '.') return raw;
+    const int o = id[6] - '1';
+    if (!strcmp(id + 8, "ratio") && raw <= 0) {
+        float r = 1.0f;
+        if (o == 1) r = MachFm::ratios()[MachFm::ratioIdx(tp[knobSlot(0)])];
+        if (o >= 2) r = MachFm::ratios()[MachFm::ratioIdx(tp[knobSlot(5)])] * (o == 3 ? 2.0f : 1.0f);
+        int v = (int)(r * 100.0f + 0.5f);
+        return v > PARAMS[p].hi ? PARAMS[p].hi : v;
+    }
+    if (!strcmp(id + 8, "level") && raw < 0) {
+        if (o == 0) return 100;
+        return (int)(pUni(tp[knobSlot(o == 1 ? 1 : 4)]) * 100.0f + 0.5f);
+    }
+    return raw;
 }

@@ -5,6 +5,7 @@
 #include "../src/text.h"
 #include "../src/demo.h"
 #include "../src/preset.h"
+#include "../src/factory.h"
 #include <string.h>
 
 static Engine  gEng;
@@ -46,6 +47,15 @@ const char* scMachLabel(int m, int which) {
     return machineAt(m)->label(which);
 }
 int scSourceVisible(int i, int mach) { return i >= 0 && i < NPARAMS && sourceParamVisible(PARAMS[i].id, mach); }
+// Mit den Werten der Spur: doppelte POLY/FM-Regler verschwinden, FM zeigt echte Werte statt LINKED.
+int scSourceShown(int track, int i) {
+    if (track < 0 || track >= NTRACKS) return 0;
+    return sourceParamShown(i, gEng.P.pat[gEng.pat].t[track].p);
+}
+int scSourceValue(int track, int i, int raw) {
+    if (track < 0 || track >= NTRACKS) return raw;
+    return sourceShownValue(i, gEng.P.pat[gEng.pat].t[track].p, raw);
+}
 int scMachCount() { return MACHINE_CHOICES; }
 int scMachSteps(int m, int k) { return machineAt(m)->steps(k); }
 int scMachUsesSmp(int m) { return machineAt(m)->usesSample() ? 1 : 0; }
@@ -766,8 +776,33 @@ int scKitLoad(const char* text) {
     return r;
 }
 
+// --- Werksklaenge und Werks-Kits (src/factory.h): kind 0 = Klang, 1 = Kit ---------------------
+int scFactoryCount(int kind) { int n; if (kind) factoryKits(n); else factorySounds(n); return n; }
+const char* scFactoryName(int kind, int i) {
+    int n;
+    if (kind) { const FactoryKit* k = factoryKits(n); return i >= 0 && i < n ? k[i].name : ""; }
+    const FactorySound* s = factorySounds(n); return i >= 0 && i < n ? s[i].name : "";
+}
+const char* scFactoryCat(int i) { int n; const FactorySound* s = factorySounds(n); return i >= 0 && i < n ? s[i].cat : ""; }
+int scFactoryLoad(int kind, int i, int track) {
+    Pattern& pt = W();
+    bool ok;
+    if (kind) ok = factoryKitApply(i, pt);
+    else { if (track < 0 || track >= NTRACKS) return 0; ok = factorySoundApply(i, pt.t[track]); }
+    gEng.resetTrackValues();
+    return ok ? 1 : 0;
+}
+
 // --- Ein Pattern zum Anfangen (steht in src/demo.h) -------------------------------------------
 void scDemo() { demoProject(gEng); gEng.resetInserts(); gEng.mastering.reset(); }
+// Neues, leeres Projekt: Tabellen-Grundwerte, aber jede Spur beginnt mit einem Sinus (POLY).
+void scNew() {
+    projectInit(gEng.P);
+    for (int pi = 0; pi < NPATTERNS; pi++)
+        for (int t = 0; t < NTRACKS; t++) polyInit(gEng.P.pat[pi].t[t].p);
+    gEng.P.pat[0].used = 1;
+    gEng.resetInserts(); gEng.mastering.reset();
+}
 
 // Speicher fuer die Oberflaeche (Audio-Puffer, Text) - einmal angefordert, nie im Render.
 void* scAlloc(int bytes) { return malloc((size_t)bytes); }

@@ -165,11 +165,14 @@ Tempo, lädt neu und vergleicht das ganze Dokument.
 **Rückgängig/Wiederholen:** ↶ und ↷ in der Kopfzeile, am Rechner auch **Strg+Z** und
 **Strg+Umschalt+Z** (oder Strg+Y). Wie am Gerät wird das Dokument alle 250 ms verglichen und
 nach 700 ms Ruhe wird aus allen Änderungen ein Schritt (bis zu 64). Ein Pattern-Wechsel ist
-keine Bearbeitung; Laden, Öffnen und NEU beginnen einen neuen Verlauf. Am schmalen Handy steht
-↶ oben, ↷ im DOC-Fenster.
+keine Bearbeitung; Laden und Öffnen beginnen einen neuen Verlauf. Am schmalen Handy steht
+↶ oben, ↷ in den Einstellungen (Zahnrad).
 
-**Sounds und Kits:** **KIT** in der Kopfzeile (am schmalen Handy im DOC-Fenster unter
-SOUNDS & KITS) öffnet die Bibliothek: Sound der gewählten Spur oder Kit aller acht Spuren unter
+**Sounds und Kits:** **KIT** in der Kopfzeile (am schmalen Handy in den Einstellungen unter
+SOUNDS & KITS) öffnet die Bibliothek. Oben stehen die **Werksklänge** (Drums, Bass, Lead,
+Keys, Pad — `src/factory.h`) bzw. die **Werks-Kits** (fünf Sätze für alle acht Spuren); ein
+Tipp legt sie auf die Spur bzw. das Pattern, Steps und Locks bleiben, ↶ nimmt es zurück.
+Darunter die eigenen Einträge: Sound der gewählten Spur oder Kit aller acht Spuren unter
 einem Namen sichern, laden, löschen (zwei Tipps). Die Einträge liegen im Browser-Speicher.
 **FILE** speichert einen Eintrag als `.snd`/`.kit` - genau die Datei, die das Gerät unter
 `sounds/` bzw. `kits/` erwartet; **IMPORT FILE** liest Dateien vom Gerät ein. Laden wirkt auf
@@ -205,12 +208,20 @@ Jede Machine hat jetzt **acht** Regler (`trk.src.a` … `trk.src.h`); was sie be
 Machine, unbenutzte blendet die Oberfläche aus. Belegt so, dass **alte Projekte gleich klingen**
 (die neuen Regler stehen auf Werten, die nichts ändern — die Referenz-Aufnahme stimmt weiter):
 
-- **POLY — eine analoge Stimme:** DETUNE, SHAPE (Säge → Puls), PW (AUTO = folgt SHAPE), OSC2
-  (±24 Halbtöne), SUB (Rechteck eine Oktave tiefer), NOISE, DRIFT (freie Startphasen, langsam
-  wandernde Stimmung bis ±15 Cent, reproduzierbar je Anschlag), DRIVE (Sättigung vor dem Filter).
-- **FM — vier Operatoren** C, A, B1, B2 (B2 = B1 × 2, mit FEEDBACK), **8 Algorithmen** (ALGO),
-  RATIO A/B, LEVEL A/B, DETUNE, **MOD DECAY** (die Modulatoren klingen ab: hell im Anschlag,
-  weich im Ausklang; OFF = wie die alte 2-Operator-FM).
+- **POLY — eine analoge Stimme:** zuerst **OSCILLATOR 1** und **2** (WAVE SINE/SAW/PULSE/
+  SAW+PULSE, VOL, TUNE, FINE, PW), dann der **CHARACTER**: DETUNE, SUB (Rechteck eine Oktave
+  tiefer), NOISE, DRIFT (freie Startphasen, langsam wandernde Stimmung bis ±15 Cent,
+  reproduzierbar je Anschlag), DRIVE (Sättigung vor dem Filter). **Wer auf POLY umschaltet
+  (oder ein neues, leeres Projekt anlegt), beginnt mit einem reinen Sinus**; Oszillator 2 steht
+  auf SAW mit VOL 0 zum Aufdrehen. Die älteren Regler SHAPE, PW und OSC2 erscheinen nur, wenn
+  sie etwas tun (SHAPE bei SAW+PULSE, PW/OSC2 in alten Projekten mit gesetztem Wert).
+- **FM — vier Operatoren OP1 … OP4** (OP4 mit FEEDBACK), **8 Algorithmen** (ALGO, z. B.
+  `4>3>2>1`), DETUNE, **MOD DECAY** (die Modulatoren klingen ab: hell im Anschlag, weich im
+  Ausklang; OFF = wie die alte 2-Operator-FM). Jeder Operator zeigt RATIO, LEVEL, FINE und ENV
+  mit seinem **tatsächlichen** Wert — früher stand dort „LINKED“, und die Werte steckten in
+  RATIO A/B und LEVEL A/B; die sind jetzt ausgeblendet (klingen in alten Projekten aber weiter).
+  ATK/DEC/SUS/REL eines Operators erscheinen erst, wenn sein ENV an ist. DETUNE wirkt auch auf
+  von Hand gesetzte Verhältnisse.
 - **DRUM:** dazu SWEEP T (35–200 ms) und DRIVE.
 - **SAMPLE:** Im Play Mode **NORMAL** stehen START, FINE und **LOOP** (SLOT / OFF / FORWARD /
   PING-PONG) zur Verfügung. Im Play Mode **SLICES** wählen **SLICE** und **FOLLOW** (OFF / STEP /
@@ -621,7 +632,7 @@ Gerät und umgekehrt.
 | START | Play/Stop (in SONG: Song) · B + START: FILL, solange gehalten |
 | SELECT + L1 / R1 | Rückgängig / Wiederholen (auch im SELECT-Menü unter Undo / Redo). Erfasst Steps, Locks, Patterns, Song und Projektwerte, egal ob am Gerät, per MIDI oder über die Webseite geändert. Bis zu 64 Schritte; Laden, Neu und Demo beginnen einen neuen Verlauf. |
 | SELECT | Menü: Pattern-Auswahl, Parameterbereiche, kopieren/einfügen (Pattern, Spur, Step), Sample laden, Spurlänge, Scene A/B bearbeiten |
-| SELECT → Sounds & kits | Klänge (eine Spur) und Kits (alle 8 Spuren des Patterns) sichern und laden. Links/rechts wechselt zwischen SOUNDS und KITS, A auf der ersten Zeile sichert unter neuem Namen, A auf einem Eintrag lädt. |
+| SELECT → Sounds & kits | Klänge (eine Spur) und Kits (alle 8 Spuren des Patterns) sichern und laden. Links/rechts wechselt zwischen SOUNDS und KITS, A auf der ersten Zeile sichert unter neuem Namen, A auf einem Eintrag lädt. Unter den eigenen Einträgen folgen die Werksklänge (mit Art: DRUM, BASS, LEAD, KEYS, PAD) bzw. die Werks-Kits. |
 | Track length | X/Y ändern die Länge der gewählten Spur um 1, Rechts/Links um 16 Steps. Bereich 1–128. |
 | rechter Stick ◀▶ | Scene-Crossfader A ↔ B |
 
