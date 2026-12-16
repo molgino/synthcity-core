@@ -163,6 +163,14 @@ async function R(p, id) {
   chk(await stummMuster(p) === '00000000', 'das Aufheben ging verloren');
   chk(!(await p.locator('.trk').nth(2).evaluate(e => e.classList.contains('sel'))),
       'der Mute-Knopf waehlt die Spur mit');
+  // Kritik F2: die Mitte einer Spurzeile waehlt die Spur - vorher lag dort der Mute-Knopf.
+  {
+    const r = await p.locator('.trk').nth(3).boundingBox();
+    await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); await p.waitForTimeout(300);
+    chk(await p.locator('.trk').nth(3).evaluate(e => e.classList.contains('sel')), 'die Mitte der Spurzeile waehlt die Spur nicht');
+    chk(await stummMuster(p) === '00000000', 'die Mitte der Spurzeile schaltet die Spur stumm');
+    await p.locator('.trk').first().click(); await p.waitForTimeout(150);
+  }
   // Wischen ueber die Spurleiste schaltet nichts: erst beim Loslassen, und nur ohne Bewegung
   {
     const mb = await p.locator('.trk').nth(4).locator('.m').boundingBox();
@@ -828,6 +836,9 @@ async function R(p, id) {
     await p.locator('.trk.fxtrk').dispatchEvent('pointerdown'); await p.waitForTimeout(600);
     await p.locator('.trk.fxtrk').dispatchEvent('pointerup'); await p.waitForTimeout(200);
     await p.locator('#pickList button', {hasText: 'clear all FX locks'}).tap(); await p.waitForTimeout(200);
+    chk(await p.locator('#pick').evaluate(d => d.open), 'Loeschen braucht keinen zweiten Tipp mehr');
+    chk(await p.locator('.pad').nth(4).evaluate(e => e.classList.contains('trigless')), 'der erste Tipp loescht schon');
+    await p.locator('#pickList button.arm').tap(); await p.waitForTimeout(200);
     chk(!(await p.locator('.pad').nth(4).evaluate(e => e.classList.contains('trigless'))), 'FX-Locks lassen sich nicht leeren');
     await p.locator('.trk').nth(0).locator('.nm').tap(); await p.waitForTimeout(200);
     chk(!(await p.locator('#ptabs').isHidden()), 'zurueck auf Spur 1 fehlen die Reiter');
@@ -990,6 +1001,8 @@ async function R(p, id) {
     await p.locator('#setEmpty').tap(); await p.waitForTimeout(300);
     const leer = await D();
     chk(!/\.st\.\d+ = 1$/m.test(leer), 'das neue Projekt hat noch Trigs');
+    chk(/^pat\.0\.trk\.0\.name = Kick$/m.test(leer), 'das neue Projekt startet nicht mit dem Grund-Kit');
+    chk(/hold it to tweak/.test(await p.locator('#padTitle').textContent()), 'leere Spur zeigt keinen Hinweis auf Tippen/Halten');
     chk(!(await p.locator('#set').evaluate(d => d.open)), 'die Einstellungen bleiben nach NEW EMPTY offen');
     await p.locator('#undoBtn').tap(); await p.waitForTimeout(300);
     chk(/^master\.vol = 60$/m.test(await D()), 'Rueckgaengig holt das alte Projekt nach NEW EMPTY nicht zurueck');

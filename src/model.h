@@ -36,8 +36,23 @@ struct Track {
     int16_t p[TRACK_PARAM_CAP] = {};              // Spurparameter nach Slot
     uint8_t len = 16;           // Steps je Durchlauf (Polymetrik)
     uint8_t speed = 4;          // Taktteiler: 4 = 16tel, 2 = 8tel, 8 = 32stel
+    // Name des geladenen Klangs ("Kick", "Acid") - leer = nur die Machine zeigen. Wird beim
+    // Laden eines Klangs gesetzt und beim Machine-Wechsel geleert; Schrauben laesst ihn stehen.
+    char name[16] = {};
     Step s[NSTEPS];
 };
+inline void trackSetName(Track& tr, const char* n) {
+    int i = 0;
+    if (n) for (; n[i] && i < (int)sizeof tr.name - 1; i++) tr.name[i] = (char)((unsigned char)n[i] < 32 ? ' ' : n[i]);
+    for (; i < (int)sizeof tr.name; i++) tr.name[i] = 0;
+}
+// Ein Name wie "808" steht im Dokument als Zahl - auch den als Namen lesen.
+inline void trackNameFromDoc(Track& tr, const Doc& d, const char* k) {
+    const char* s = d.getStr(k, "");
+    char num[16];
+    if (!s[0] && d.has(k)) { snprintf(num, sizeof num, "%d", (int)d.get(k, 0)); s = num; }
+    trackSetName(tr, s);
+}
 
 // Eine Scene haelt je Spur eine Handvoll abweichender Werte. Der Morph-Regler faehrt
 // stufenlos zwischen Scene A und Scene B; wo eine Scene nichts sagt, gilt der Grundwert.
@@ -143,7 +158,7 @@ inline void patternClear(Project& P, int i) {
     pt.used = 0; pt.bpm = 0; pt.swing = 0; pt.mult = SPEED_1X; pt.chg = 16; pt.root = 0; pt.scale = 0;
     for (int t = 0; t < NTRACKS; t++) {
         Track& tr = pt.t[t];
-        tr.len = 16; tr.speed = 4;
+        tr.len = 16; tr.speed = 4; trackSetName(tr, "");
         for (int k = 0; k < NPARAMS; k++)
             if (PARAMS[k].scope == PS_TRACK) tr.p[paramSlot(k)] = PARAMS[k].def;
         for (int s = 0; s < NSTEPS; s++) { tr.s[s].on = 0; tr.s[s].nLock = 0; }
@@ -255,6 +270,7 @@ inline void projectToDoc(const Project& P, Doc& d) {
             // frueher denselben Schluessel, und der Regler ueberschrieb die Spurlaenge.
             if (tr.len != 16)  { snprintf(k, sizeof k, "pat.%d.trk.%d.steps", pi, t); d.set(k, tr.len); }
             if (tr.speed != 4) { snprintf(k, sizeof k, "pat.%d.trk.%d.speed", pi, t); d.set(k, tr.speed); }
+            if (tr.name[0])    { snprintf(k, sizeof k, "pat.%d.trk.%d.name", pi, t); d.setStr(k, tr.name); }
             for (int i = 0; i < NPARAMS; i++) {
                 if (PARAMS[i].scope != PS_TRACK) continue;
                 int slot = paramSlot(i);
@@ -369,6 +385,7 @@ inline void projectFromDoc(const Doc& d, Project& P) {
             snprintf(k, sizeof k, stepsKey ? "pat.%d.trk.%d.steps" : "pat.%d.trk.%d.len", pi, t);
             { int L = d.get(k, 16); tr.len = (uint8_t)(L < 1 ? 1 : L > NSTEPS ? NSTEPS : L); }
             snprintf(k, sizeof k, "pat.%d.trk.%d.speed", pi, t); tr.speed = (uint8_t)d.get(k, 4);
+            snprintf(k, sizeof k, "pat.%d.trk.%d.name", pi, t); trackNameFromDoc(tr, d, k);
             for (int i = 0; i < NPARAMS; i++) {
                 if (PARAMS[i].scope != PS_TRACK) continue;
                 docKeyTrack(k, sizeof k, pi, t, PARAMS[i].id);

@@ -139,6 +139,7 @@ inline bool factorySoundApply(int index, Track& tr) {
     }
     if (tr.p[mach] < 0) machineSelect(tr.p, 0);
     tr.p[smp] = keepSample;
+    trackSetName(tr, all[index].name);
     return ok;
 }
 inline bool factoryKitApply(int index, Pattern& pt) {

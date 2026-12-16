@@ -4,6 +4,7 @@
 #include "../src/queue.h"
 #include "../src/sample.h"
 #include "../src/preset.h"
+#include "../src/factory.h"
 #include "../src/text.h"
 #include "../src/dsp.h"
 #include <math.h>
@@ -598,7 +599,43 @@ static void testLockLimit() {
     CHECK(st.setLock(0, 42, 1), "ein vorhandener Lock laesst sich auf einem vollen Step nicht aendern");
 }
 
+// Spurnamen: ein geladener Klang heisst wie er heisst, auch nach Speichern und Laden.
+static void testTrackNames() {
+    curCase = "Spurnamen";
+    static Project P; projectInit(P);
+    int ns; const FactorySound* fs = factorySounds(ns);
+    int kick808 = factorySoundFind("Kick 808");
+    CHECK(kick808 >= 0 && factorySoundApply(kick808, P.pat[0].t[0]), "Kick 808 laedt nicht");
+    CHECK(!strcmp(P.pat[0].t[0].name, "Kick 808"), "Name nach dem Laden: '%s'", P.pat[0].t[0].name);
+    trackSetName(P.pat[0].t[1], "808");                       // steht im Dokument als Zahl
+    trackSetName(P.pat[0].t[2], "A very long sound name");     // wird gekuerzt, nicht ueberlaufen
+    CHECK(strlen(P.pat[0].t[2].name) == 15, "langer Name nicht gekuerzt");
+    P.pat[0].used = 1;
+    static Doc d; d.clear(); projectToDoc(P, d);
+    const char* path = "/tmp/synthcity-names-test.txt";
+    CHECK(d.save(path), "Speichern geht nicht");
+    static Doc e; CHECK(e.load(path), "Laden geht nicht");
+    static Project Q; projectInit(Q); projectFromDoc(e, Q);
+    CHECK(!strcmp(Q.pat[0].t[0].name, "Kick 808"), "nach Laden: '%s'", Q.pat[0].t[0].name);
+    CHECK(!strcmp(Q.pat[0].t[1].name, "808"), "Zahlen-Name nach Laden: '%s'", Q.pat[0].t[1].name);
+    CHECK(!strcmp(Q.pat[0].t[2].name, P.pat[0].t[2].name), "gekuerzter Name nach Laden: '%s'", Q.pat[0].t[2].name);
+    CHECK(Q.pat[0].t[3].name[0] == 0, "Spur ohne Klang hat einen Namen: '%s'", Q.pat[0].t[3].name);
+    // Kits: jede Spur bekommt den Namen ihres Klangs
+    CHECK(factoryKitApply(0, Q.pat[1]), "Kit 0 laedt nicht");
+    int nk; const FactoryKit* k = factoryKits(nk);
+    CHECK(!strcmp(Q.pat[1].t[1].name, k[0].sounds[1]), "Kit-Spur 2 heisst '%s'", Q.pat[1].t[1].name);
+    // Ein Klang aus einer Datei bringt seinen Namen mit
+    static SamplePool pool; pool.clear();
+    static Doc sd; sd.clear(); soundToDoc(Q.pat[1].t[1], pool, sd, "");
+    static Track tr; uint64_t taken = 0; soundFromDoc(sd, "", tr, pool, taken);
+    CHECK(!strcmp(tr.name, Q.pat[1].t[1].name), "Klang aus Datei heisst '%s'", tr.name);
+    patternClear(Q, 1);
+    CHECK(Q.pat[1].t[1].name[0] == 0, "Leeren laesst den Namen stehen");
+    (void)fs; remove(path);
+}
+
 int main() {
+    testTrackNames();
     testLockLimit();
     testFilters();
     testDoc();
