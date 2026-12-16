@@ -97,7 +97,7 @@ async function R(p, id) {
   chk(await p.locator('.pad').first().isVisible(), 'zuklappen bringt die Steps nicht zurueck');
   // SAMPLE nur bei einer Engine, die Samples spielt
   const smpSichtbar = async () => p.evaluate(() => !document.querySelector('.row[data-id="trk.smp"]').hidden);
-  await p.locator('.ptab', {hasText: 'SRC'}).click(); await p.waitForTimeout(100);
+  await p.locator('.ptab', {hasText: 'SOURCE'}).click(); await p.waitForTimeout(100);
   const mach = (await p.locator('.row[data-id="trk.machine"] .v').textContent()).trim();
   chk((await smpSichtbar()) === (mach === 'SAMPLE'), 'SAMPLE ist bei ' + mach + ' falsch ein- oder ausgeblendet');
   // Reiter: es ist immer nur eine Gruppe zu sehen
@@ -135,10 +135,10 @@ async function R(p, id) {
   chk(await p.locator('#pick').isVisible() && await p.locator('#pickList button').count() === 9, 'ECHO hat keine Auswahlliste der Notenwerte');
   await p.locator('#pickClose').click(); await p.waitForTimeout(100);
   await p.locator('.trk').nth(0).locator('.nm').click(); await p.waitForTimeout(150);
-  await p.locator('.ptab', {hasText: 'FLTR'}).click(); await p.waitForTimeout(100);
+  await p.locator('.ptab', {hasText: 'FILTER'}).click(); await p.waitForTimeout(100);
   const sichtbar = await p.evaluate(() => [...document.querySelectorAll('.row')].filter(r => !r.hidden).map(r => r.querySelector('small').textContent));
   chk(sichtbar.length > 0 && sichtbar.every(id => id.startsWith('trk.flt.') || id.startsWith('trk.bw.')), 'der Reiter FILTER zeigt nicht nur Filter: ' + sichtbar.join(','));
-  chk(await p.locator('.ptab', {hasText: 'FLTR'}).evaluate(e => e.classList.contains('cur')), 'der gewaehlte Reiter ist nicht markiert');
+  chk(await p.locator('.ptab', {hasText: 'FILTER'}).evaluate(e => e.classList.contains('cur')), 'der gewaehlte Reiter ist nicht markiert');
   chk((await p.evaluate(() => [...document.querySelectorAll('.row')].filter(r => !r.hidden && r.dataset.g === 'Quelle').length)) === 0, 'QUELLE ist trotzdem zu sehen');
   // SAMPLE steht bei QUELLE, nicht als eigene Gruppe
   chk((await p.evaluate(() => document.querySelector('.row[data-g]') && [...document.querySelectorAll('.row')].find(r => r.querySelector('small').textContent === 'trk.smp').dataset.g)) === 'Quelle', 'SAMPLE steht nicht bei QUELLE');
@@ -202,7 +202,7 @@ async function R(p, id) {
 
   grp('Filter: Frequenzgang, Huellkurve je einmal, zwoelf Typen');
   {
-    await p.locator('.ptab', {hasText: 'FLTR'}).tap(); await p.waitForTimeout(300);
+    await p.locator('.ptab', {hasText: 'FILTER'}).tap(); await p.waitForTimeout(300);
     const bilder = await p.evaluate(() => [...document.querySelectorAll('.graph[data-g="Filter"]')].map(d => d.dataset.graph).join(','));
     chk(bilder === 'fresp,filter', 'FLTR zeigt nicht genau Frequenzgang + Huellkurve: ' + bilder);
     const typ = await R(p, 'trk.flt.type');
@@ -252,13 +252,13 @@ async function R(p, id) {
   await p.waitForTimeout(300);
   await p.locator('#play').click();                 // neu starten: der Takt faengt vorn an
   await p.waitForTimeout(200);
-  chk((await p.locator('.pt.cur').textContent()).trim() === '1', 'es startet nicht auf Pattern 1');
+  chk((await p.locator('.pt.cur').textContent()).trim() === 'P1', 'es startet nicht auf Pattern 1');
   await ptTap(1);
   await p.waitForTimeout(150);
-  chk((await p.locator('.pt.cur').textContent()).trim() === '1', 'der Wechsel gilt sofort statt im Takt');
+  chk((await p.locator('.pt.cur').textContent()).trim() === 'P1', 'der Wechsel gilt sofort statt im Takt');
   chk(await p.locator('.pt.next').count() === 1, 'das wartende Pattern wird nicht angezeigt');
   await p.waitForTimeout(2600);                     // ein Takt bei 124 bpm sind 1,94 s
-  chk((await p.locator('.pt.cur').textContent()).trim() === '2', 'es wurde nicht gewechselt');
+  chk((await p.locator('.pt.cur').textContent()).trim() === 'P2', 'es wurde nicht gewechselt');
   chk(await p.locator('.pt.next').count() === 0, 'es wartet noch etwas');
 
   grp('Auswahllisten statt Zahlen');
@@ -533,9 +533,10 @@ async function R(p, id) {
     await chip('DIVISION', '1/8').tap(); await p.waitForTimeout(150);
     chk(await chip('DIVISION', '1/8').evaluate(e => e.classList.contains('cur')), 'der Teiler ist nicht gewaehlt');
     await p.locator('#skClose').tap(); await p.waitForTimeout(250);
-    chk((await p.locator('#padTitle').textContent()).includes('32 Steps'), 'die Spur ist nicht 32 Steps lang');
+    chk((await p.locator('#lenBtn').textContent()).trim().startsWith('32'), 'die Spur ist nicht 32 Steps lang');
     chk((await p.locator('#padTitle').textContent()).toLowerCase().includes('c major'), 'der Titel nennt die Tonart nicht');
     chk(await p.locator('#pages').isVisible() && await p.locator('#pages button').count() === 2, 'keine zwei Seiten');
+    chk((await p.locator('#pages button').nth(1).textContent()).trim() === '2', 'Seitenknopf nicht einzeilig "2"');
     await p.locator('#pages button').nth(1).tap(); await p.waitForTimeout(150);
     chk((await p.locator('.pad').first().textContent()).trim().startsWith('17'), 'Seite 2 zeigt nicht Step 17');
     await p.locator('#pages button').nth(0).tap();
@@ -628,7 +629,13 @@ async function R(p, id) {
     const projekt = await bpm();
     chk(!(await p.locator('#bpmPat').evaluate(e => e.classList.contains('on'))), 'Pattern 1 hat schon ein eigenes Tempo');
     await ptTap(1); await p.waitForTimeout(200);
-    await p.locator('#bpmPat').tap(); await p.waitForTimeout(150);        // Pattern 2 bekommt eigenes Tempo
+    chk(await p.locator('#bpmPat').isHidden(), 'das P steht in der Kopfzeile, obwohl kein Pattern ein eigenes Tempo hat');
+    // Pattern 2 bekommt eigenes Tempo - im Tempo-Fenster, nicht mehr ueber ein einzelnes P oben
+    await p.locator('#bpm').tap(); await p.waitForTimeout(200);
+    chk((await p.locator('#fineReset').textContent()).includes('OWN TEMPO FOR P2'), 'das Tempo-Fenster bietet kein eigenes Tempo an');
+    await p.locator('#fineReset').tap(); await p.waitForTimeout(250);
+    await p.locator('#fineClose').tap(); await p.waitForTimeout(150);
+    chk((await p.locator('#bpmPat').textContent()).trim() === 'P2', 'die Kopfzeile zeigt nicht, dass P2 ein eigenes Tempo hat');
     chk(await p.locator('#bpmPat').evaluate(e => e.classList.contains('on')), 'P schaltet das eigene Tempo nicht ein');
     await tempoStep(p, 10);
     await p.waitForTimeout(200);
@@ -677,9 +684,9 @@ async function R(p, id) {
     const t1 = (await p.locator('.pt.cur').textContent()).trim();
     await p.waitForTimeout(1950);
     const t2 = (await p.locator('.pt.cur').textContent()).trim();
-    chk(t0 === '1', 'der Song beginnt nicht mit P1 (' + t0 + ')');
-    chk(t1 === '2', 'nach einem Takt kommt nicht P2 (' + t1 + ')');
-    chk(t2 === '1', 'am Ende geht es nicht vorn weiter (' + t2 + ')');
+    chk(t0 === 'P1', 'der Song beginnt nicht mit P1 (' + t0 + ')');
+    chk(t1 === 'P2', 'nach einem Takt kommt nicht P2 (' + t1 + ')');
+    chk(t2 === 'P1', 'am Ende geht es nicht vorn weiter (' + t2 + ')');
     chk(await p.locator('#songBtn').evaluate(e => e.classList.contains('on')), 'der Song-Knopf zeigt nicht, dass er laeuft');
 
     // Ein Tipp auf ein Pattern verlaesst den Song.
@@ -718,7 +725,7 @@ async function R(p, id) {
     // Song aufnehmen: EXPORT WAV (offline) von Zeile 1 bis 1, ohne Ausklang -> genau 1 Zeile lang
     await p.locator('#songBtn').tap(); await p.waitForTimeout(200);
     const rp = p.locator('#recPanel');
-    await rp.locator('button', {hasText: /^0s$/}).tap(); await p.waitForTimeout(100);
+    await rp.locator('button', {hasText: /^none$/}).tap(); await p.waitForTimeout(100);
     // TO: von "end" auf Zeile 1 herunter
     for (let i = 0; i < 4; i++) { await rp.locator('button', {hasText: '\u2212'}).nth(1).tap(); await p.waitForTimeout(60); }
     chk((await rp.textContent()).includes('TOrow 1') || (await rp.textContent()).includes('TO\u2212row 1'), 'TO laesst sich nicht auf Zeile 1 stellen: ' + await rp.textContent());
@@ -960,7 +967,7 @@ async function R(p, id) {
     if ((await p.locator('#play').textContent()).trim() === 'STOP') await p.locator('#play').click();
     const sichtbar = () => p.evaluate(() => [...document.querySelectorAll('#params .row')].filter(r => !r.hidden && r.offsetParent).map(r => r.dataset.id + '=' + r.querySelector('.v').textContent));
     await p.locator('.trk').nth(6).locator('.nm').tap(); await p.waitForTimeout(150);
-    await p.locator('.ptab', {hasText: 'SRC'}).tap(); await p.waitForTimeout(150);
+    await p.locator('.ptab', {hasText: 'SOURCE'}).tap(); await p.waitForTimeout(150);
     await p.locator('.row[data-id="trk.machine"]').tap(); await p.waitForTimeout(200);
     await p.locator('#pick button', {hasText: /^POLY$/}).first().tap(); await p.waitForTimeout(250);
     let r = await sichtbar();
@@ -984,6 +991,51 @@ async function R(p, id) {
     chk(!/^pat\.0\.trk\.6\.flt\.reso = 104$/m.test(await D()), 'Rueckgaengig nimmt den Werksklang nicht zurueck');
   }
 
+  grp('Kritik 2: Lock-Band, Laenge, Hilfe, Tasten');
+  {
+    if ((await p.locator('#play').textContent()).trim() === 'STOP') await p.locator('#play').click();
+    await p.locator('.trk').first().locator('.nm').tap(); await p.waitForTimeout(150);
+    if (!(await p.locator('#pats').evaluate(e => e.classList.contains('zu')))) { await p.locator('#patToggle').tap(); await p.waitForTimeout(150); }
+    // Das Lock-Band schiebt die Pads nicht unter den Daumen, und die Stepnummer bleibt lesbar
+    const y0 = (await p.locator('.pad').first().boundingBox()).y;
+    const pad = p.locator('.pad').nth(6);
+    await pad.dispatchEvent('pointerdown'); await p.waitForTimeout(700); await pad.dispatchEvent('pointerup'); await p.waitForTimeout(250);
+    chk(await p.locator('#lockbar').isVisible(), 'langer Druck oeffnet den Lock-Modus nicht');
+    chk(Math.abs((await p.locator('.pad').first().boundingBox()).y - y0) < 1, 'das Lock-Band verschiebt die Pads');
+    const lt = await p.locator('#lockTxt').evaluate(e => ({t: e.innerText.trim(), w: e.getBoundingClientRect().width, sw: e.scrollWidth}));
+    chk(lt.t.endsWith('7') && lt.w >= lt.sw - 1, 'die Stepnummer im Lock-Band ist abgeschnitten: ' + JSON.stringify(lt));
+    await p.locator('#lockDone').tap(); await p.waitForTimeout(200);
+    // Laenge ueber den Knopf: 32 Steps, dann zurueck auf 16
+    await p.locator('#lenBtn').tap(); await p.waitForTimeout(200);
+    await p.locator('#pickList button', {hasText: '32 steps'}).first().tap(); await p.waitForTimeout(200);
+    chk((await p.locator('#lenBtn').textContent()).trim().startsWith('32'), 'der Laengen-Knopf setzt 32 Steps nicht');
+    await p.locator('#lenBtn').tap(); await p.waitForTimeout(200);
+    await p.locator('#pickList button', {hasText: '16 steps'}).first().tap(); await p.waitForTimeout(200);
+    // Patterns sehen nicht aus wie Steps
+    await p.locator('#patToggle').tap(); await p.waitForTimeout(150);
+    chk((await p.locator('.pt').first().textContent()).trim() === 'P1' && await p.locator('#pats .ph').isVisible(),
+        'die Pattern-Liste traegt keine P-Namen oder keine Ueberschrift');
+    await p.locator('#patToggle').tap(); await p.waitForTimeout(150);
+    // Hilfe ueber die Einstellungen, und Tasten
+    await p.locator('#setBtn').tap(); await p.waitForTimeout(150);
+    await p.locator('#setHelp').tap(); await p.waitForTimeout(150);
+    chk(await p.locator('#help').evaluate(d => d.open) && (await p.locator('#help').textContent()).includes('Hold a step'),
+        'die Hilfe zu den Gesten fehlt');
+    await p.locator('#helpClose').tap(); await p.waitForTimeout(150);
+    await p.locator('body').focus?.();
+    await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    await p.keyboard.press('2'); await p.waitForTimeout(150);
+    chk(await p.locator('.trk').nth(1).evaluate(e => e.classList.contains('sel')), 'Taste 2 waehlt Spur 2 nicht');
+    await p.keyboard.press('1'); await p.waitForTimeout(150);
+    // Tastatur auf einem Step: Enter schaltet, aria-pressed folgt
+    const p3 = p.locator('.pad').nth(2);
+    const vor = await p3.getAttribute('aria-pressed');
+    await p3.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+    chk(await p3.getAttribute('aria-pressed') !== vor, 'Enter auf einem Step schaltet ihn nicht');
+    await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+    chk(await p3.getAttribute('aria-pressed') === vor, 'zweites Enter schaltet den Step nicht zurueck');
+  }
+
   grp('Einstellungen');
   {
     const D = () => p.evaluate(() => window.synthcityDoc());
@@ -1002,7 +1054,8 @@ async function R(p, id) {
     const leer = await D();
     chk(!/\.st\.\d+ = 1$/m.test(leer), 'das neue Projekt hat noch Trigs');
     chk(/^pat\.0\.trk\.0\.name = Kick$/m.test(leer), 'das neue Projekt startet nicht mit dem Grund-Kit');
-    chk(/hold it to tweak/.test(await p.locator('#padTitle').textContent()), 'leere Spur zeigt keinen Hinweis auf Tippen/Halten');
+    chk(await p.locator('#padHint').isVisible() && /hold it to tweak/.test(await p.locator('#padHint').textContent()),
+        'leere Spur zeigt keinen Hinweis auf Tippen/Halten');
     chk(!(await p.locator('#set').evaluate(d => d.open)), 'die Einstellungen bleiben nach NEW EMPTY offen');
     await p.locator('#undoBtn').tap(); await p.waitForTimeout(300);
     chk(/^master\.vol = 60$/m.test(await D()), 'Rueckgaengig holt das alte Projekt nach NEW EMPTY nicht zurueck');
@@ -1053,8 +1106,11 @@ async function R(p, id) {
           const b = el.getBoundingClientRect();
           // Die Tempo-Pfeile weichen am Handy absichtlich (die Zahl oeffnet den Regler).
           if (b.width === 0 && (s === '#bpmUp' || s === '#bpmDn')) continue;
-          const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-          if (!(b.width > 0 && (t === el || el.contains(t)))) fehlt.push(s);
+          // Die Spurleiste scrollt im Querformat (44-pt-Zeilen): erst hinscrollen, dann pruefen.
+          if (s === '.trk .m') { el.scrollIntoView({block: 'nearest'}); Object.assign(b, {}); }
+          const bb = el.getBoundingClientRect();
+          const t = document.elementFromPoint(bb.left + bb.width / 2, bb.top + bb.height / 2);
+          if (!(bb.width > 0 && (t === el || el.contains(t)))) fehlt.push(s);
         }
       // Apple: 44 pt Mindestmass fuer alles, was man antippt. Ausnahme Querformat: neun
       // Spuren uebereinander passen dort nicht in 9 x 44 pt, die M-Knoepfe sind dafuer breit.
@@ -1138,7 +1194,7 @@ async function R(p, id) {
       if (i === 2) {
         const bar = await q.evaluate(() => { const l = document.getElementById('lockbar'), r = l.getBoundingClientRect();
           return {over: l.scrollWidth - l.clientWidth, right: r.right, vw: innerWidth,
-                  klein: [...l.querySelectorAll('button')].filter(x => x.getBoundingClientRect().height < 43.5).map(x => x.id)}; });
+                  klein: [...l.querySelectorAll('button')].filter(x => x.offsetParent && x.getBoundingClientRect().height < 43.5).map(x => x.id)}; });
         chk(bar.over <= 1 && bar.right <= bar.vw + 0.5, name + ': das Lock-Band ragt ueber den Rand: ' + JSON.stringify(bar));
         chk(bar.klein.length === 0, name + ': zu kleine Knoepfe im Lock-Band: ' + bar.klein.join(','));
       }
