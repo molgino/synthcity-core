@@ -26,6 +26,7 @@ inline void soundToDoc(const Track& tr, const SamplePool& pool, Doc& d, const ch
         snprintf(k, sizeof k, "%s%s", pre, PARAMS[i].id);
         d.set(k, tr.p[slot]);
     }
+    if (tr.name[0]) { snprintf(k, sizeof k, "%stitle", pre); d.setStr(k, tr.name); }
     const int s = tr.p[smpSlot];
     if (machine >= 0 && machine < machineCount() && machineAt(machine)->usesSample()
         && s >= 0 && s < SMP_SLOTS && pool.s[s].name[0]) {
@@ -49,6 +50,7 @@ inline int soundFromDoc(const Doc& d, const char* pre, Track& tr, SamplePool& po
         if (isInsertParam(i) || isExtendedVoiceParam(i)) v = clampParam(i, v);   // wie beim Projekt
         tr.p[paramSlot(i)] = (int16_t)v;
     }
+    snprintf(k, sizeof k, "%stitle", pre); trackNameFromDoc(tr, d, k);
     char base[DOC_KEY]; snprintf(base, sizeof base, "%ssmp", pre);
     snprintf(k, sizeof k, "%s.name", base);
     const char* name = d.getStr(k, "");

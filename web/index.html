@@ -22,7 +22,7 @@
   --ok: #4fd6a0;
   --font: 'Archivo', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
-  --rail: 76px;
+  --rail: 168px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 /* Unter 16 px zoomt das iPhone beim Tippen in das Feld hinein und danach nicht wieder heraus. */
@@ -98,9 +98,19 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
   overflow: hidden;                 /* nichts darf unter die Arbeitsflaeche ragen */
 }
 .trk .nm { min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; }
-.trk .dot, .trk .nm { align-self: center; }
+/* Nummer + Name sind ein eigener Knopf: ohne ihn zog die Touch-Korrektur des Browsers
+   einen Tipp neben M auf den naechsten Knopf - also auf M (Kritik F2). */
+.trk .nm { background: none; border: 0; border-radius: 0; padding: 0; margin: 0; color: inherit;
+           text-align: left; align-self: stretch; align-items: flex-start; }
+.trk .nm:active { background: none; }
+.trk .dot { align-self: center; }
 .trk .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c); }
-.trk .nm { font-size: 11px; font-weight: 600; letter-spacing: .06em; flex: 1; }
+.trk .nm { font-size: 11px; font-weight: 600; letter-spacing: .06em; flex: 1;
+           display: flex; flex-direction: column; justify-content: center; gap: 2px; line-height: 1.1; }
+/* Der Klang der Spur (Kick, Acid ...) - sonst weiss niemand, was er gerade programmiert. */
+.trk .nm .snd { font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--dim);
+                font-family: var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trk.sel .nm .snd { color: var(--fg); }
 .trk.sel { background: #1f2a31; box-shadow: inset 3px 0 0 var(--c); }
 .trk.muted .nm, .trk.muted .dot { opacity: .3; }
 .trk .m {
@@ -143,11 +153,14 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 .pad.on { background: var(--c); color: #0b0f12; border-color: var(--c); font-weight: 600; }
 .pad.trigless { background: color-mix(in srgb, var(--c) 35%, var(--raised)); color: var(--fg); }
 /* Eigener Name: '.play' gehoert dem Transportknopf - sonst faerbt dessen Regel den Pad. */
-.pad.now { box-shadow: 0 0 0 2px var(--amber); }
+/* Laufender Step: weisser Ring + Balken unten - Amber war von zwei Spurfarben nicht zu trennen. */
+.pad.now { box-shadow: 0 0 0 2px var(--fg), inset 0 -5px 0 var(--fg); }
+.pad.on.now { box-shadow: 0 0 0 2px var(--fg), inset 0 -5px 0 var(--panel); }
 .pad.out { opacity: .25; }
 .pad .lk {
-  position: absolute; right: 4px; top: 4px; width: 6px; height: 6px; border-radius: 50%;
-  background: var(--lock);
+  /* Raute mit dunklem Rand: auch auf der pinken Spur 3 zu sehen, und nicht nur an der Farbe. */
+  position: absolute; right: 5px; top: 5px; width: 7px; height: 7px; transform: rotate(45deg);
+  background: var(--lock); box-shadow: 0 0 0 1.5px var(--panel);
 }
 .pad.held { outline: 2px solid var(--lock); outline-offset: 2px; }
 /* Ein Wisch ueber die Pads malt Steps - der Browser darf ihn nicht als Scrollen nehmen. */
@@ -212,6 +225,13 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 .scn { min-width: 44px; padding: 0 8px; font-family: var(--mono); }
 .scn.on { background: var(--scene); border-color: var(--scene); color: var(--scene-ink); }
 .scn.has { border-color: var(--scene); color: var(--scene); }   /* volle Kontur statt Streifen an einer Seite */
+/* Gewaehlt UND belegt: sonst gewinnt die Schrift von .has, und "A" ist lila auf lila (F20). */
+.scn.on.has { color: var(--scene-ink); }
+/* Der Text weicht, die Knoepfe bleiben ganz (F21: CLEAR wurde bei 390 pt abgeschnitten). */
+.scenebar { white-space: nowrap; min-width: 0; }
+#sceneTxt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.scenebar .spacer { display: none; }
+.scenebar button { flex: none; }
 .row.inscene .bar { background: var(--scene); }
 .row.inscene .v { color: var(--scene); }
 .row .xs { font-size: 11px; color: var(--scene); border: 1px solid var(--scene); border-radius: 4px;
@@ -223,7 +243,7 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
   background: var(--lock); color: var(--lock-ink); font-weight: 700; white-space: nowrap;
 }
 .lockbar .lockid { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.05; overflow: hidden; }
-.lockbar .lockid small { font-size: 11px; letter-spacing: .14em; opacity: .75; }
+.lockbar .lockid small { font-size: 11px; letter-spacing: .14em; }   /* ohne Deckkraft: 4,1:1 war zu wenig (F27) */
 .lockbar .lockid b { font-size: 15px; letter-spacing: .06em; overflow: hidden; text-overflow: ellipsis; }
 .lockbar button { flex: none; min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 8px; font-size: 12px;
                   background: rgba(35, 10, 23, .14); color: var(--lock-ink); border: none; letter-spacing: .06em; }
@@ -238,7 +258,7 @@ button:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
    dann LOCK und STEP - die 44-pt-Knoepfe bleiben, und nichts ragt ueber den Rand. */
 .pads { container-type: inline-size; min-width: 0; }
 @container (max-width: 330px) { .lockbar #lockDone span { display: none; } .lockbar #lockDone { padding: 0 12px; } }
-@container (max-width: 250px) { .lockbar { gap: 4px; padding-left: 10px; } .lockbar .lockid small, .lockbar .lockid i { display: none; }
+@container (max-width: 250px) { .lockbar { gap: 2px; padding-left: 8px; padding-right: 3px; } .lockbar .lockid small, .lockbar .lockid i { display: none; }
                                 .lockbar .lockid b { font-size: 18px; } }
 
 /* --- Performance-Leiste unten --- */
@@ -294,6 +314,7 @@ footer {
 .padtitle { background: transparent; border: none; padding: 0; min-height: 44px; text-align: left;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 12px;
             text-decoration: underline dotted; text-underline-offset: 4px; cursor: pointer; }
+.padtitle .snd { color: var(--fg); font-weight: 700; }
 .pages { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-bottom: 6px; }
 .pages button { min-height: 44px; padding: 0; font-family: var(--mono); font-size: 11px; }
 .pages button.cur { background: var(--fg); color: var(--panel); border-color: var(--fg); }
@@ -395,7 +416,8 @@ textarea {
         padding: 12px; display: grid; gap: 10px; }
 .btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
 .btnrow button { flex: 1 1 140px; min-height: 44px; }
-.btnrow button.arm { background: var(--lock); border-color: var(--lock); color: #1a0710; }
+button.arm, .btnrow button.arm { background: var(--lock); border-color: var(--lock); color: var(--lock-ink); }
+button.arm .n, button.arm .v { color: inherit; }
 .setrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px;
           font-size: 13px; min-height: 44px; }
 .setrow:has(input[type=range]) { grid-template-columns: auto minmax(0, 1fr) 58px; }
@@ -415,6 +437,11 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   font-size: 13px; font-weight: 700; letter-spacing: .04em; text-align: center; pointer-events: none;
   opacity: 0; transition: opacity .15s; }
 #toast.on { opacity: 1; }
+/* Neutrale Meldung (geladen, gespeichert ...) - Pink bleibt Warnungen vorbehalten. */
+#toast.info { background: var(--fg); color: var(--panel); }
+/* Spur spielt ein Sample, das im Browser fehlt: Hinweis statt Stille ohne Grund. */
+.trk.miss .nm .snd { color: var(--lock); font-weight: 700; }
+.trk.miss .nm > span:first-child::after { content: ' !'; color: var(--lock); }
 .err { padding: 14px; color: var(--lock); font-size: 13px; line-height: 1.6; }
 
 @media (max-width: 560px) {
@@ -432,16 +459,18 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   .morph input { min-width: 40px; }
   /* Schmal: die Spur heisst nur noch ihre Nummer, in ihrer Farbe - so bleibt Platz
      fuer einen M-Knopf, den man mit dem Daumen trifft. */
-  :root { --rail: 76px; }
+  /* 96 statt 76: vorher war die M-Taste die Mitte der Zeile - wer eine Spur waehlen wollte,
+     schaltete sie stumm (Kritik F2). Jetzt bleiben 50 pt fuer Nummer und Klangname - die Mitte der Zeile waehlt die Spur. */
+  :root { --rail: 104px; }
   /* Kein Rand oben/unten: neun Zeilen zu 44 pt muessen auch auf den 568 pt des kleinen SE passen. */
   .trk { padding: 0 4px 0 6px; gap: 4px; min-height: 44px; }
   .trk .dot { display: none; }
   .trk .nm { color: var(--c); font-size: 15px; font-family: var(--mono); font-weight: 700;
-             text-align: center; }
+             text-align: left; padding-left: 2px; }
   .trk .nm .w { display: none; }
   /* Flachere Pads: im Hochformat bleibt sonst fuer die Regler kaum eine Zeile - aber nie
      unter 44 pt Hoehe. */
-  .pad { aspect-ratio: auto; height: 46px; }
+  .pad { aspect-ratio: auto; height: 44px; }
   /* Zwei Reihen zu vier: acht Reiter in einer Reihe waren 28 pt breit mit 9,5-px-Schrift. */
   .ptabs { gap: 4px; padding: 6px 6px 5px; }
   .ptab { font-size: 11px; letter-spacing: .04em; }
@@ -465,6 +494,11 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   .meter { width: 10px; }
   header .tiny { padding: 0 6px; }
   .padgrid { grid-template-columns: repeat(4, 1fr); }
+  /* Mehr Regler im Bild (Kritik F8): die Kurve oben nimmt nur noch einen Streifen statt
+     fast drei Reglerzeilen; Zeilen und Pads auf genau 44 pt. */
+  .row { padding: 6px 12px; min-height: 44px; }
+  .graph { padding: 6px 10px 2px; }
+  .graph canvas, .graph.wide canvas { height: 64px; }
 }
 
 /* Querformat am Handy: wenig Hoehe, viel Breite. Quadratische Pads wuerden die Reglerliste
@@ -474,13 +508,13 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
   /* Querformat am Handy: wenig Hoehe. Statt fester Hoehen wird die vorhandene Hoehe
      GETEILT - acht Spuren und vier Pad-Reihen passen dann auf jeden Schirm, ohne dass
      etwas unter den Rand rutscht. */
-  :root { --rail: 84px; }
+  :root { --rail: 104px; }
   header { min-height: 44px; padding-block: 0; }
   .brand { display: none; }          /* Querformat: Platz fuer Rueckgaengig, Wiederholen, KIT */
   .work { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .rail { display: grid; grid-template-rows: repeat(9, minmax(0, 1fr)); overflow: hidden; }
   .trk { min-height: 0; padding: 0 4px 0 6px; gap: 4px; }
-  .trk .dot, .trk .nm .w { display: none; }
+  .trk .dot, .trk .nm .w, .trk .nm .snd { display: none; }   /* 28 pt hohe Zeilen: der Name steht im Pad-Kopf */
   .trk .nm { color: var(--c); font-size: 14px; font-family: var(--mono); font-weight: 700; text-align: center; }
   .trk .m { width: 44px; min-height: 0; }
   /* Eine Spalte, in der die Pads den Rest bekommen - egal ob Lock- oder Scene-Band dazukommt. */
@@ -812,7 +846,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
         <input type="file" id="setOpenIn" hidden>
       </div>
       <div class="btnrow">
-        <button id="setEmpty">NEW EMPTY PROJECT</button>
+        <button id="setEmpty">NEW PROJECT</button>
         <button id="setDemo">LOAD DEMO</button>
       </div>
       <p class="hint">Files are plain text and open on the R36S and in the plugin. New and demo
@@ -873,6 +907,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 const HUE = ['#5ec8ff', '#ffb020', '#ff4d9d', '#4fd6a0', '#b68cff', '#ff7a5c', '#8ad94f', '#5cc9c9', '#c9d1d6'];
 const FXT = 8;                // die FX-Spur des Patterns (Spur 9 im Kern)
 const spurName = t => t === FXT ? 'FX' : 'Track ' + (t + 1);
+// Was auf der Spur liegt: der Name des geladenen Klangs, sonst die Machine (POLY, DRUM ...).
+const trackLabel = t => t >= FXT ? '' : (str(X.scTrackName(t)) || str(X.scMachName(machOf(t))));
 const GROUP = {note: 'Anschlag', vel: 'Anschlag', len: 'Anschlag', prob: 'Anschlag',
                cond: 'Anschlag', micro: 'Anschlag', ratchet: 'Anschlag', quant: 'Anschlag',
                nt2: 'Akkord', nt3: 'Akkord', nt4: 'Akkord', vmode: 'Akkord', glide: 'Akkord', uni: 'Akkord',
@@ -1093,7 +1129,7 @@ function buildRail() {
     d.style.setProperty('--c', HUE[t]);
     d.innerHTML = t === FXT
       ? `<span class="dot"></span><span class="nm">FX</span>`
-      : `<span class="dot"></span><span class="nm"><span class="w">TRACK </span>${t + 1}</span>
+      : `<span class="dot"></span><button class="nm" aria-label="Select track ${t + 1}"><span><span class="w">TRACK </span>${t + 1}</span><span class="snd"></span></button>
                    <button class="m" aria-label="Mute track ${t + 1}">M</button>`;
     const m = d.querySelector('.m') || document.createElement('button');
     // Zwei Wege auf denselben Knopf: faellt der eine aus (schnelle Tipps hintereinander
@@ -1131,6 +1167,7 @@ function buildRail() {
     d.addEventListener('contextmenu', ev => ev.preventDefault());
     d.addEventListener('click', () => {
       if (lang) { lang = false; return; }
+      einmalTipp('synthcity-tip-track', 'Tip: hold a track for copy, paste and clear');
       sel = t;
       if (lockStep >= 0) closeLock();
       if (selx.on && selx.t0 >= 0) selTrackChanged();
@@ -1193,14 +1230,28 @@ function schluckKlick() {
 }
 // Was in der Ablage liegt - nur fuer die Beschriftung; die Daten haelt der Kern.
 const clip = {pat: -1, trk: -1, trkPat: -1, step: -1};
+// Loeschen braucht zwei Tipps (Kritik F6/F15): der erste macht den Knopf scharf, 3 s lang.
+function scharf(b, label) {
+  if (b.dataset.scharf && Date.now() - +b.dataset.scharf < 3000) {
+    delete b.dataset.scharf; b.classList.remove('arm'); return true;
+  }
+  b.dataset.scharf = Date.now(); b.classList.add('arm');
+  const n = b.querySelector('.n') || b, alt = n.textContent;
+  n.textContent = label || 'tap again to confirm';
+  setTimeout(() => { if (b.dataset.scharf) { delete b.dataset.scharf; b.classList.remove('arm'); n.textContent = alt; } }, 3000);
+  return false;
+}
 function menuList(title) {
   el('pickTitle').textContent = title;
   const list = el('pickList');
   list.innerHTML = '';
-  return (text, fn, info) => {
+  return (text, fn, info, sicher = false) => {
     const b = document.createElement('button');
     b.innerHTML = `<span class="n">${text}</span>` + (info ? `<span class="v">${info}</span>` : '');
-    b.onclick = () => { fn(); el('pick').close(); buildPats(); buildPads(); buildParams(); };
+    b.onclick = () => {
+      if (sicher && !scharf(b, text + ' \u2013 tap again')) return;
+      fn(); el('pick').close(); buildPats(); buildPads(); buildParams();
+    };
     list.appendChild(b);
   };
 }
@@ -1208,7 +1259,7 @@ function menuList(title) {
 function trackMenu(t) {
   if (t === FXT) {                           // die FX-Spur hat nur Locks
     const add = menuList('FX TRACK \u00b7 PATTERN ' + (X.scPattern() + 1));
-    add('clear all FX locks', () => { if (lockStep >= 0) closeLock(); cmd('scClearTrigs', FXT); });
+    add('clear all FX locks', () => { if (lockStep >= 0) closeLock(); cmd('scClearTrigs', FXT); }, '', true);
     el('pick').showModal();
     return;
   }
@@ -1219,7 +1270,7 @@ function trackMenu(t) {
     add('paste trigs', () => cmd('scPasteTrack', t, 0), von);
     add('paste all', () => { cmd('scPasteTrack', t, 1); }, von + ', with sound');
   }
-  add('clear trigs', () => { if (lockStep >= 0) closeLock(); cmd('scClearTrigs', t); });
+  add('clear trigs', () => { if (lockStep >= 0) closeLock(); cmd('scClearTrigs', t); }, '', true);
   el('pick').showModal();
 }
 // Step: im Lock-Modus ueber den Knopf in der Leiste.
@@ -1234,10 +1285,13 @@ function patMenu(i) {
   el('pickTitle').textContent = 'PATTERN ' + (i + 1);
   const list = el('pickList');
   list.innerHTML = '';
-  const add = (text, fn) => {
+  const add = (text, fn, sicher = false) => {
     const b = document.createElement('button');
     b.innerHTML = `<span class="n">${text}</span>`;
-    b.onclick = () => { fn(); el('pick').close(); buildPats(); buildPads(); buildParams(); };
+    b.onclick = () => {
+      if (sicher && !scharf(b, text + ' \u2013 tap again')) return;
+      fn(); el('pick').close(); buildPats(); buildPads(); buildParams();
+    };
     list.appendChild(b);
   };
   add('play', () => {
@@ -1247,7 +1301,7 @@ function patMenu(i) {
   add('copy', () => { cmd('scClipPat', i); clip.pat = i; });
   if (clip.pat >= 0)
     add('paste: copy of pattern ' + (clip.pat + 1), () => cmd('scPastePat', i));
-  add('clear', () => cmd('scPatClear', i));
+  add('clear', () => cmd('scPatClear', i), true);
   add('scale and key \u2026', () => setTimeout(() => skalaOpen(i), 0));
   el('pick').showModal();
 }
@@ -1353,7 +1407,7 @@ function buildPads() {
     p.innerHTML = `${s + 1}<span class="lk" hidden></span>`;
     g.appendChild(p);
   }
-  padTitleSet(spurName(sel), `${X.scTrackLen(sel)} Steps`);
+  padTitleSet(spurName(sel), `${X.scTrackLen(sel)} Steps`, trackLabel(sel));
   buildPages();
 }
 // Seiten nur, wenn die Spur laenger als 16 Steps ist.
@@ -1584,8 +1638,13 @@ const valueOf = p => {
   return {v: echt(X.scGet(sel, p.slot)), locked: false};
 };
 let toastT = 0;
-function toast(msg) {
-  const t = el('toast'); t.textContent = msg; t.classList.add('on');
+// Ein Hinweis auf eine versteckte Geste - nur beim ersten Mal, danach nie wieder.
+function einmalTipp(key, msg) {
+  try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { return; }
+  toast(msg, true);
+}
+function toast(msg, info = false) {
+  const t = el('toast'); t.textContent = msg; t.classList.add('on'); t.classList.toggle('info', info);
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2500);
 }
 // Ein Step haelt hoechstens scMaxLocks() verschiedene Regler. Vorher wurde ein weiterer Lock
@@ -1893,6 +1952,10 @@ function setText(n, t) { if (n.textContent !== t) n.textContent = t; }
 function paint() {
   const rail = el('rail').children;
   for (let t = 0; t < rail.length; t++) {
+    const snd = rail[t].querySelector('.snd');
+    const miss = t < FXT && !!X.scTrackSmpMissing(t);
+    if (snd) setText(snd, miss ? '\u26a0 sample missing' : trackLabel(t));
+    rail[t].classList.toggle('miss', miss);
     rail[t].classList.toggle('sel', t === sel);
     rail[t].classList.toggle('insel', selx.on && selx.t0 >= 0 && t >= Math.min(selx.t0, selx.t1) && t <= Math.max(selx.t0, selx.t1));
     rail[t].classList.toggle('muted', !!X.scIsMute(t));
@@ -1972,7 +2035,11 @@ function paint() {
   }
   const tonart = X.scPatScale(X.scPattern()) ? ' \u00b7 ' + str(X.scNoteName(X.scPatRoot(X.scPattern()))) + ' '
                  + str(X.scScaleName(X.scPatScale(X.scPattern()))).toLowerCase() : '';
-  padTitleSet(spurName(sel), `${len} Steps${sel === FXT ? '' : tonart}`);
+  // Leere Spur: sagen, was man mit den Pads macht (Halten = Lock-Modus sieht man sonst nie).
+  let trigs = 0;
+  for (let s = 0; s < len && !trigs; s++) if (X.scStepGet(sel, s)) trigs++;
+  padTitleSet(spurName(sel), `${len} Steps${sel === FXT ? '' : tonart}` + (trigs || sel === FXT ? '' : ' \u00b7 tap a step to add, hold it to tweak'),
+              trackLabel(sel));
   {
     const nx = playing ? patNextView : X.scPatNext();
     const t = 'P' + (X.scPattern() + 1) + (nx >= 0 ? ' \u2192 ' + (nx + 1) : '') + (patsOffen ? ' \u25b4' : ' \u25be');
@@ -2113,12 +2180,14 @@ function skalaOpen(pi) {
 }
 // Spurname vorne weicht am schmalen Schirm (.w) - die Spur steht ohnehin links markiert,
 // und "TRACK 1 \u00b7 16 STEPS" brach dort auf drei Zeilen um.
-function padTitleSet(name, rest) {
+function padTitleSet(name, rest, snd = '') {
   const t = el('padTitle');
-  if (t.dataset.k === name + '|' + rest) return;           // unveraendert: kein neues Layout
-  t.dataset.k = name + '|' + rest; t.textContent = '';
+  if (t.dataset.k === name + '|' + snd + '|' + rest) return;   // unveraendert: kein neues Layout
+  t.dataset.k = name + '|' + snd + '|' + rest; t.textContent = '';
   const w = document.createElement('span'); w.className = 'w'; w.textContent = name + ' \u00b7 ';
-  t.append(w, rest);
+  t.append(w);
+  if (snd) { const b = document.createElement('b'); b.className = 'snd'; b.textContent = snd; t.append(b, ' \u00b7 '); }
+  t.append(rest);
 }
 el('padTitle').onclick = () => skalaOpen();
 // Die 16 Patterns brauchen zwei Reihen - meistens reicht der Knopf, der sagt, was laeuft.
@@ -2767,6 +2836,7 @@ document.querySelector('.filebtn').addEventListener('click', ev => {
 });
 el('smpFile').onchange = e => { smpLoadFiles([...e.target.files]); e.target.value = ''; };
 el('smpClear').onclick = () => {
+  if (!scharf(el('smpClear'), 'TAP AGAIN')) return;
   cmd('scSmpClear'); smpAck.clear(); smpSel = 0; smpPaint(); buildParams();
 };
 // Ein Sample auf die gewaehlte Spur legen heisst: Machine auf SMPL und den Platz einstellen.
@@ -3142,7 +3212,10 @@ function zweiTipps(id, text, tun) {
     el('set').close();
   };
 }
-zweiTipps('setEmpty', 'NEW EMPTY PROJECT', () => { X.scNew(); loadDoc(str(X.scSave())); saveInfo('New empty project.'); });
+// Neues Projekt = leere Patterns, aber gleich mit dem Grund-Kit: mit acht gleichen Poly-Spuren
+// wusste niemand, wo man anfaengt.
+const neuesProjekt = () => { X.scNew(); X.scFactoryLoad(1, 0, 0); };
+zweiTipps('setEmpty', 'NEW PROJECT', () => { neuesProjekt(); loadDoc(str(X.scSave())); saveInfo('New project with the Basic Beat kit.'); });
 zweiTipps('setDemo', 'LOAD DEMO', () => { X.scDemo(); loadDoc(str(X.scSave())); saveInfo('Demo loaded.'); });
 
 // --- Projekt speichert sich selbst ----------------------------------------------------------
@@ -3161,7 +3234,9 @@ function standZeigen() {
     (window.claude ? '<br>Claude account: ' + stand.konto : '') +
     (stand.zuletzt ? '<br>Last saved: ' + stand.zuletzt : '');
 }
-const saveInfo = t => { stand.geladen = t; standZeigen(); };
+// Meldung im Einstellungsfenster UND kurz unten im Bild - sonst sah man sie nur, wenn
+// die Einstellungen gerade offen waren (Kit geladen, Undo, Datei gespeichert ...).
+const saveInfo = t => { stand.geladen = t; standZeigen(); if (!el('set').open) toast(t, true); };
 // Manche Browser (eingebettete Seiten, private Fenster) lassen den Speicher-Aufruf einfach
 // haengen. Dann darf das Laden nicht ewig warten.
 const frist = (pr, ms) => Promise.race([pr, new Promise((_, no) => setTimeout(() => no(new Error('frist')), ms))]);
@@ -3316,7 +3391,7 @@ async function prjRestore() {
   bootText = str(X.scSave());
   const lokal = await prjLocalGet();
   if (lokal && lokal.doc) { if (loadDoc(lokal.doc)) saveInfo('Project loaded from browser storage.'); }
-  else standZeigen();
+  else { X.scFactoryLoad(1, 0, 0); loadDoc(str(X.scSave())); standZeigen(); }   // erster Start: Grund-Kit
   bootText = str(X.scSave());
   savedText = lokal && lokal.doc ? bootText : null;     // nach dem Laden so, wie der Kern es schreibt
   const lokalT = lokal ? lokal.t : 0;
@@ -3535,6 +3610,14 @@ function libPut(kind, name, text) {
   try { localStorage.setItem(LIBKEY, JSON.stringify(a)); return true; } catch (e) { return false; }
 }
 // Text an BEIDE Kerne: der eine zeigt an, der andere klingt.
+// Name einer Spur setzen (nur Anzeige und Speichern - der Klang selbst aendert sich nicht).
+function trackNameSet(t, name) {
+  const b = new TextEncoder().encode(name + '\0');
+  const p = X.scScratch(b.length);
+  if (!p) return;
+  new Uint8Array(X.memory.buffer, p, b.length).set(b);
+  X.scTrackNameSet(t, p); uiDirty = true;
+}
 function textCall(fn, pre, text) {
   const b = new TextEncoder().encode(text + '\0');
   const p = X.scScratch(b.length);
@@ -3620,6 +3703,7 @@ async function libLoad(n) {
   const text = libAll()[lib.kind][n];
   const r = kit ? textCall('scKitLoad', [], text) : textCall('scSoundLoad', [sel], text);
   if (!r) { libHint(n + ' is not a ' + (kit ? 'kit' : 'sound') + '.'); return; }
+  if (!kit && !str(X.scTrackName(sel))) trackNameSet(sel, n);
   buildRail(); buildPads(); buildParams();
   let msg = kit ? 'Kit ' + n + ' loaded into pattern ' + (X.scPattern() + 1) + '.' : 'Sound ' + n + ' loaded on track ' + (sel + 1) + '.';
   if (r === 3) msg += ' No free sample slot - the track keeps its sample.';

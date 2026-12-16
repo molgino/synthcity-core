@@ -101,7 +101,10 @@ void scSet(int track, int slot, int v) {
 }
 
 // Machine wechseln: die beiden Quellregler fangen bei den Grundwerten DIESER Machine an.
-void scSetMachine(int t, int m) { machineSelect(W().t[t].p, m); }
+void scSetMachine(int t, int m) { machineSelect(W().t[t].p, m); trackSetName(W().t[t], ""); }
+// Name des Klangs einer Spur (leer = keiner geladen); gesetzt etwa nach dem Laden aus der Bibliothek.
+const char* scTrackName(int t) { return t >= 0 && t < NTRACKS ? gEng.P.pat[gEng.pat].t[t].name : ""; }
+void scTrackNameSet(int t, const char* n) { if (t >= 0 && t < NTRACKS) trackSetName(W().t[t], n); }
 
 // --- Steps und Locks ---------------------------------------------------------------------------
 // Spur NTRACKS (8) ist die FX-Spur des Patterns: dieselben Aufrufe, Lock-Slots sind dort global.
@@ -547,6 +550,15 @@ int   scSmpFree()         { return gEng.pool.freeFrames(); }
 int   scSmpPoolSize()     { return SMP_POOL; }
 int   scSmpPoolLive()     { return gEng.pool.liveValues(); }
 int   scSmpWanted(int i)  { return gEng.pool.wanted(i) ? 1 : 0; }
+// 1 = die Spur spielt ein Sample, das das Projekt kennt, das aber nicht geladen ist.
+int scTrackSmpMissing(int t) {
+    if (t < 0 || t >= NTRACKS) return 0;
+    static const int mSlot = paramSlot(paramFind("trk.machine")), sSlot = paramSlot(paramFind("trk.smp"));
+    const Track& tr = gEng.P.pat[gEng.pat].t[t];
+    const int m = tr.p[mSlot], s = tr.p[sSlot];
+    if (m < 0 || m >= machineCount() || !machineAt(m)->usesSample() || s < 0 || s >= SMP_SLOTS) return 0;
+    return gEng.pool.wanted(s) ? 1 : 0;
+}
 int   scSmpCh(int i)      { return (i >= 0 && i < SMP_SLOTS) ? gEng.pool.s[i].ch : 1; }
 // Zeiger auf die Samples selbst - die Oberflaeche liest sie zurueck, um sie dem Audio-Faden
 // nachzureichen (und spaeter, um die Wellenform zu zeichnen).

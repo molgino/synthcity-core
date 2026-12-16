@@ -11,7 +11,7 @@
 // Projekt. Der schlimmste echte Fall (16 Patterns x 9 Spuren x 128 Steps x 12 Locks mit Slides)
 // sind rund 490 000 Eintraege - frueher war bei 48 000 Schluss, und ein dichtes Projekt liess
 // sich nicht mehr speichern.
-enum { DOC_MAX = 4000000, DOC_KEY = 96, DOC_STR = 128, DOC_SVAL = 32 };   // Schluessel wie "pat.0.trk.3.st.12.flt.freq.slide"
+enum { DOC_MAX = 4000000, DOC_KEY = 96, DOC_STR = 320, DOC_SVAL = 32 };   // Schluessel wie "pat.0.trk.3.st.12.flt.freq.slide"
 
 struct Doc {
     // Ein Eintrag zeigt auf seinen Schluessel im Schluessel-Speicher (statt 96 feste Bytes je
