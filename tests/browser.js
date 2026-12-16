@@ -1136,6 +1136,24 @@ async function R(p, id) {
     await c3.close();
   }
 
+  grp('Im Stillstand wird nicht neu gezeichnet');
+  // Audit: vorher 60 Layouts und ~135 ms Skript je Sekunde, obwohl nichts lief (Akku, Waerme).
+  {
+    const c4 = await b.newContext({...devices['iPhone 13']});
+    const q = await c4.newPage();
+    await q.goto(url); await q.waitForTimeout(1500);
+    const cdp = await c4.newCDPSession(q); await cdp.send('Performance.enable');
+    const m = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(x => [x.name, x.value]));
+    const a0 = await m(); await q.waitForTimeout(3000); const a1 = await m();
+    const lay = (a1.LayoutCount - a0.LayoutCount) / 3;
+    chk(lay < 5, 'im Stillstand ' + lay.toFixed(1) + ' Layouts je Sekunde');
+    // Eine Eingabe wird trotzdem sofort gezeigt
+    const vor = await q.locator('.pad').nth(6).evaluate(e => e.classList.contains('on'));
+    await q.locator('.pad').nth(6).tap(); await q.waitForTimeout(120);
+    chk(await q.locator('.pad').nth(6).evaluate(e => e.classList.contains('on')) !== vor, 'ein Tipp auf ein Pad zeigt sich nicht sofort');
+    await c4.close();
+  }
+
   grp('Keine Fehler in der Konsole');
   chk(fehler.length === 0, 'Fehler: ' + fehler.join(' | '));
 
